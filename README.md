@@ -2,6 +2,12 @@
 
 作者：TimelessU
 
+> **OnePlus 13T（国际版 OxygenOS 16）移植分支**
+> 当前分支在上游 v1.0.31 基础上适配了一加 13T（CPH2723 / OxygenOS 16.1.0 / Android 16），
+> 已在真机验证 AirDrop 双向收发。移植说明、根因与使用条件见
+> [docs/ONEPLUS13T-PORT.md](docs/ONEPLUS13T-PORT.md)，构建产物见 Releases。
+> 建议 Wi-Fi 5GHz 使用信道 149（5745MHz），与 AWDL 同信道。
+
 为 Oplus Android 设备连接 AirDrop、Quick Share 与 OShare 分享入口。
 
 从系统分享面板选择文件后，OPAirDrop 在互传界面显示 Apple 设备，并通过 AWDL 传输文件。项目使用 Mosey 分享服务，配合 Wonder、Qualcomm WLAN 驱动适配和 OShare 桥接。Root 模块负责服务生命周期，WebUI 提供状态、共存设置、速度历史和日志入口。
