@@ -1,5 +1,13 @@
 # OPAirDrop 更新日志
 
+## 1.0.32
+
+- 新增一加 13T（CPH2723，国际版 OxygenOS 16.1.0 / Android 16）移植：系统互传按 com.oneplus.oshare 运行并同时兼容国行 com.coloros.oshare；国际版 UPK 模板 id 按 (id,url) 配对校验。
+- 修复国际版 Mosey 不被 PackageManager 登记的问题：系统载荷基础 APK 使用 OEM 文件名 MoseyApp.apk，使 Mosey 以系统应用身份运行并自动获得 mosey_app SELinux 域与 privapp 权限；移除伪造网络请求状态的绕过，AirDrop 广播恢复正常。
+- 修复 OShare 接收宿主判据与 oshare_state 稳定化；LSPosed 作用域支持 Vector 的 system 命名。
+- 开机生命周期改为有界重试（等待首次解锁、失败标记按 boot 隔离、认证失败不再留下持久 callback-off），接收或传输期间不再 force-stop Mosey。
+- 真机验证：全自动开机启动、iPhone 与手机双向 AirDrop 收发通过；可靠传输要求 Wi-Fi STA 与 AWDL 同为 5GHz 信道 149。
+
 ## 1.0.31
 
 - 增加 KernelSU 兼容分支、Magisk、APatch 的 Root 工具与 SELinux 域适配，取消 KernelSU 和固定元模块目录硬性要求；支持管理器内置挂载及 Mountify 等实现，驱动启动前按实际系统文件检查挂载结果。新增组合仅通过主机模拟回归，仍待实机验收。

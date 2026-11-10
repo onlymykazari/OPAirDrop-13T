@@ -1,7 +1,7 @@
 id=opairshare
 name=OPAirDrop
-version=1.0.31
-versionCode=10034
+version=1.0.32
+versionCode=10035
 author=TimelessU
 description=为 Oplus sun 平台设备开启 AirDrop（已验证 OnePlus 13T / OxygenOS 16），需要开启 Google 服务使用
-updateJson=https://github.com/Weverses/OPAirDrop/releases/latest/download/update.json
+updateJson=https://github.com/onlymykazari/OPAirDrop-13T/releases/latest/download/update.json

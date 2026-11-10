@@ -101,7 +101,7 @@ ANDROID_HOME="$HOME/Library/Android/sdk" python3 tools/build-lsposed.py
 
 # 3) 装配（内核/Mosey 载荷取自 build/oneplus13s/module 的已验证栈）
 python3 tools/package-oneplus13t.py
-# -> dist/OPAirDrop-v1.0.31-oneplus13t.zip
+# -> dist/OPAirDrop-v1.0.32-oneplus13t.zip
 ```
 
 安装：KernelSU / Magisk / APatch 中安装 ZIP → **重启两次**（第一次让模块目录稳定，第二次验证全自动启动；

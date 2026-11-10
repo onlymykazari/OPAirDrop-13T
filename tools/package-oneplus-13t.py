@@ -161,10 +161,6 @@ def main():
         path.chmod(0o755 if executable else 0o644)
         if path.suffix == '.sh':
             subprocess.run(['sh', '-n', str(path)], check=True)
-    (OUT / 'SHA256SUMS').write_text(''.join(
-        f'{digest(path.read_bytes())}  {path.relative_to(OUT).as_posix()}\n'
-        for path in files(OUT)))
-    subprocess.run(['sh', str(OUT / 'bin/verify.sh'), str(OUT)], check=True)
     info = {
         'version': version,
         'versionCode': version_code,
@@ -181,7 +177,12 @@ def main():
         'port': 'oneplus' + '13t-oxygenos16',
     }
     (OUT / 'build-info.json').write_text(json.dumps(info, indent=2, ensure_ascii=False) + '\n')
-    # build-info.json is generated after SHA256SUMS; keep it out of the manifest.
+    # The manifest must cover the complete ZIP payload (tools/release.py checks
+    # exact coverage), so write it after every generated file has been added.
+    (OUT / 'SHA256SUMS').write_text(''.join(
+        f'{digest(path.read_bytes())}  {path.relative_to(OUT).as_posix()}\n'
+        for path in files(OUT) if path.name not in ('SHA256SUMS', 'ARCHIVE-SHA256SUMS')))
+    subprocess.run(['sh', str(OUT / 'bin/verify.sh'), str(OUT)], check=True)
     dist = ROOT / 'dist'
     dist.mkdir(exist_ok=True)
     archive_name = f'OPAirDrop-v{version}-' + 'oneplus' + '13t.zip'
