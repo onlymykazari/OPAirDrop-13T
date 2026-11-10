@@ -1,0 +1,7 @@
+# Local verification artifacts: never commit run output or the sender venv.
+.venv/
+.pip-cache/
+.opendrop-home/
+runs/
+__pycache__/
+*.pyc

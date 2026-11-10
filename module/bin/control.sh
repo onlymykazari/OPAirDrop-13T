@@ -198,6 +198,18 @@ rx_auto_wait() {
     echo "RX auto not confirmed: $rx / $channel; uncertain RX state; explicit Stop/Start recovery required"
     return 6
 }
+calm_down_app() {
+    # At boot the system can relaunch the Mosey app while the driver swap runs;
+    # a running app fails the passive baseline. Retry the stop a few times.
+    n=0
+    while [ "$n" -lt 4 ]; do
+        [ -z "$(pidof "$PKG" || true)" ] && return 0
+        framework am force-stop --user 0 "$PKG" || true
+        sleep 3
+        n=$((n+1))
+    done
+    [ -z "$(pidof "$PKG" || true)" ] || return 6
+}
 activate_provider() {
     . "$MODDIR/bin/share-mode.sh"
     init_share_mode || return 3
@@ -206,8 +218,10 @@ activate_provider() {
     owner=$(cat "$STATE/supervisor.pid" 2>/dev/null || true)
     if pid_is "$owner" 'ui-lifecycle.sh';then return 0;fi
     retire_old_ui_state || return 8
+    calm_down_app || return $?
     passive_ui_baseline || return $?
     /system/bin/sh "$MODDIR/bin/callback-bootstrap.sh" || return $?
+    calm_down_app || return $?
     passive_ui_baseline || return $?
     start_supervisor
 }
@@ -302,17 +316,26 @@ case "${1:-status}" in
         ;;
     stop)
         lock_stack
+        # Cancel a pending boot retry before it can start another stack.
+        rm -f "$STATE/boot-retry-active"
         /system/bin/sh "$MODDIR/bin/transfer-idle.sh"
         touch "$STATE/disabled"
         stop_supervisor
-        if ! same_boot "$STATE/stack-boot"; then echo 'No stack owned during this boot; driver unchanged'; exit 0; fi
+        if ! same_boot "$STATE/stack-boot"; then
+            # A previous boot may still carry a module-written OShare switch
+            # value; hand it back before reporting no driver ownership.
+            /system/bin/sh "$MODDIR/bin/receive-session.sh" restore-state || true
+            echo 'No stack owned during this boot; driver unchanged'
+            exit 0
+        fi
         restore_state_allowed || { echo 'Unexpected kernel identity; refusing to unload'; exit 3; }
         if ! same_boot "$STATE/restoring"; then
             desired=$(wifi_state)
             printf '%s\n' "$desired" > "$STATE/wifi-before"
             boot_id > "$STATE/restoring"
         fi
-        if restore_owned; then :
+        if restore_owned; then
+            /system/bin/sh "$MODDIR/bin/receive-session.sh" restore-state || echo 'OShare switch restore failed' >&2
         else rc=$?;resume_wifi_hal || true;exit "$rc";fi
         ;;
     autostart-on)
@@ -322,7 +345,7 @@ case "${1:-status}" in
         touch "$STATE/autostart";echo AUTOSTART_ENABLED
         ;;
     autostart-off)
-        lock_stack;rm -f "$STATE/autostart";echo AUTOSTART_DISABLED
+        lock_stack;rm -f "$STATE/autostart" "$STATE/boot-retry-active";echo AUTOSTART_DISABLED
         ;;
     repair-provider)
         same_boot "$STATE/stack-boot" && kernel_matches || exit 3

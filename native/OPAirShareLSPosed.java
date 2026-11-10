@@ -3,6 +3,7 @@ import android.database.sqlite.SQLiteDatabase;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -11,6 +12,10 @@ import java.util.Set;
 public final class OPAirShareLSPosed {
     private static final String PKG = "com.tlsu.oshareairdrop";
     private static final String DB = "/data/adb/lspd/config/modules_config.db";
+    // ColorOS ships com.coloros.oshare, OxygenOS com.oneplus.oshare. Only the
+    // packages actually installed on this device are added as scopes.
+    private static final List<String> OSHARE_PACKAGES =
+        Arrays.asList("com.coloros.oshare", "com.oneplus.oshare");
 
     private static String quote(String value) {
         if (value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0 || value.indexOf('\0') >= 0)
@@ -18,8 +23,34 @@ public final class OPAirShareLSPosed {
         return "'" + value.replace("'", "''") + "'";
     }
 
+    private static List<String> targets(String osharePackages) {
+        List<String> targets = new ArrayList<>();
+        for (String target : osharePackages.split(",")) {
+            if (target.isEmpty()) continue;
+            if (!OSHARE_PACKAGES.contains(target))
+                throw new IllegalArgumentException("unexpected OShare package");
+            targets.add(target);
+        }
+        targets.add("com.google.android.mosey");
+        // LSPosed forks disagree on the system_server scope name: the Vector
+        // branch records "system", older builds "android". Add both rows; the
+        // framework ignores the name it does not use.
+        targets.add("system");
+        targets.add("android");
+        return targets;
+    }
+
+    private static String quotedList(List<String> values) {
+        StringBuilder joined = new StringBuilder();
+        for (String value : values) {
+            if (joined.length() > 0) joined.append(',');
+            joined.append(quote(value));
+        }
+        return joined.toString();
+    }
+
     // Shared with the host regression tests; SQL never deletes existing scopes/configs.
-    static List<String> statements(String layout, String apk) {
+    static List<String> statements(String layout, String apk, String osharePackages) {
         if (!apk.startsWith("/data/app/") || !apk.endsWith("/base.apk"))
             throw new IllegalArgumentException("unexpected APK path");
         String pkg = quote(PKG);
@@ -32,7 +63,7 @@ public final class OPAirShareLSPosed {
         } else if (layout.equals("legacy")) {
             sql.add("UPDATE modules SET enabled=1 WHERE module_pkg_name=" + pkg);
         } else throw new IllegalArgumentException("unknown LSPosed schema");
-        for (String target : new String[]{"com.oneplus.oshare", "com.google.android.mosey", "android"}) {
+        for (String target : targets(osharePackages)) {
             if (layout.equals("modern")) {
                 sql.add("INSERT OR IGNORE INTO scope (module_pkg_name,app_pkg_name,user_id) VALUES (" + pkg + "," + quote(target) + ",0)");
             } else {
@@ -64,14 +95,17 @@ public final class OPAirShareLSPosed {
 
     public static void main(String[] args) throws Exception {
         // Allows testing the exact activation SQL with real SQLite on the host.
-        if (args.length == 3 && args[0].equals("--sql")) {
-            for (String sql : statements(args[1], args[2])) System.out.println(sql + ";");
+        if (args.length >= 3 && args[0].equals("--sql")) {
+            for (String sql : statements(args[1], args[2], args.length > 3 ? args[3] : ""))
+                System.out.println(sql + ";");
             return;
         }
-        boolean inspect = args.length == 3 && args[0].equals("--check");
-        if (inspect) args = new String[]{args[1], args[2]};
-        if (android.os.Process.myUid() != 0 || args.length != 2 || !args[0].equals(DB))
+        boolean inspect = args.length >= 3 && args[0].equals("--check");
+        if (inspect) args = Arrays.copyOfRange(args, 1, args.length);
+        if (android.os.Process.myUid() != 0 || (args.length != 2 && args.length != 3) || !args[0].equals(DB))
             throw new IllegalArgumentException("root installer and LSPosed config path required");
+        String osharePackages = args.length == 3 ? args[2] : "";
+        List<String> requiredScopes = targets(osharePackages);
         Path path = Path.of(args[0]);
         if (!Files.isRegularFile(path) || Files.isSymbolicLink(path) || !Files.isRegularFile(Path.of(args[1])))
             throw new IllegalArgumentException("missing database or installed APK");
@@ -87,18 +121,18 @@ public final class OPAirShareLSPosed {
             String layout = modules.contains("mid") && modules.contains("enabled") ? "legacy" : "modern";
             require(columns(db, "scope"), layout.equals("modern") ? "module_pkg_name" : "mid", "app_pkg_name", "user_id");
             if (layout.equals("modern")) require(columns(db, "modules_state"), "module_pkg_name", "user_id", "enabled");
+            String enabledQuery = layout.equals("modern")
+                ? "SELECT COUNT(*) FROM modules_state WHERE module_pkg_name='" + PKG + "' AND user_id=0 AND enabled=1"
+                : "SELECT COUNT(*) FROM modules WHERE module_pkg_name='" + PKG + "' AND enabled=1";
+            String owner = layout.equals("modern") ? "module_pkg_name='" + PKG + "'"
+                : "mid=(SELECT mid FROM modules WHERE module_pkg_name='" + PKG + "')";
             if (inspect) {
-                String enabledQuery = layout.equals("modern")
-                    ? "SELECT COUNT(*) FROM modules_state WHERE module_pkg_name='" + PKG + "' AND user_id=0 AND enabled=1"
-                    : "SELECT COUNT(*) FROM modules WHERE module_pkg_name='" + PKG + "' AND enabled=1";
-                String owner = layout.equals("modern") ? "module_pkg_name='" + PKG + "'"
-                    : "mid=(SELECT mid FROM modules WHERE module_pkg_name='" + PKG + "')";
                 long scopes = scalar(db, "SELECT COUNT(*) FROM scope WHERE " + owner
-                    + " AND user_id=0 AND app_pkg_name IN ('com.coloros.oshare','com.google.android.mosey')");
+                    + " AND user_id=0 AND app_pkg_name IN (" + quotedList(requiredScopes) + ")");
                 long apkMatches = scalar(db, "SELECT COUNT(*) FROM modules WHERE module_pkg_name='" + PKG
                     + "' AND apk_path=" + quote(args[1]));
                 System.out.println("LSPOSED_OSHARE_STATE " + layout + " enabled=" + scalar(db, enabledQuery)
-                    + " scopes=" + scopes + " apkMatches=" + apkMatches);
+                    + " scopes=" + scopes + "/" + requiredScopes.size() + " apkMatches=" + apkMatches);
                 return;
             }
             // A consistent SQLite backup includes committed WAL records; cp would not.
@@ -107,14 +141,12 @@ public final class OPAirShareLSPosed {
             Files.setPosixFilePermissions(backup, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
             db.beginTransaction();
             try {
-                for (String sql : statements(layout, args[1])) db.execSQL(sql);
+                for (String sql : statements(layout, args[1], osharePackages)) db.execSQL(sql);
                 String enabled = layout.equals("modern")
                     ? "SELECT enabled FROM modules_state WHERE module_pkg_name='" + PKG + "' AND user_id=0"
                     : "SELECT enabled FROM modules WHERE module_pkg_name='" + PKG + "'";
-                String owner = layout.equals("modern") ? "module_pkg_name='" + PKG + "'"
-                    : "mid=(SELECT mid FROM modules WHERE module_pkg_name='" + PKG + "')";
                 if (scalar(db, enabled) != 1 || scalar(db, "SELECT COUNT(*) FROM scope WHERE " + owner
-                        + " AND user_id=0 AND app_pkg_name IN ('com.coloros.oshare','com.google.android.mosey')") != 2)
+                        + " AND user_id=0 AND app_pkg_name IN (" + quotedList(requiredScopes) + ")") != requiredScopes.size())
                     throw new IllegalStateException("LSPosed activation verification failed");
                 db.setTransactionSuccessful();
             } finally { db.endTransaction(); }

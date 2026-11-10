@@ -1,0 +1,531 @@
+{
+  "schema": "opairshare.baseline.v1",
+  "label": "oneplus-13t-port discovery baseline",
+  "measured_on": "2026-11-10 (Asia/Shanghai)",
+  "device": {
+    "model": "CPH2723",
+    "build": "CPH2723_16.0.9.401(EX01)",
+    "android": "16",
+    "kernel": "6.6.118-android15-8-g2e6b9c3812c5",
+    "boot_id": "32488d75-9b9a-4c47-897d-fd042fd18182"
+  },
+  "device_changes_during_session": "手机服务栈在同一调试时段内被 Lead 反复 start/stop，因此基线按时间记录了两种真实状态（活动会话 / 会话已拆除）。",
+  "snapshots": [
+    {
+      "label": "2026-11-10T12:37-12:38 active AWDL session, discovery FAIL",
+      "measured_at": "2026-11-10T12:46:41+08:00",
+      "command": "tools/verify/run_verification.sh --duration 30",
+      "duration_seconds": 30,
+      "overall": {
+        "verdict": "fail",
+        "reason": "phone-side evidence shows an active AWDL session (awdl session_active=True; vdev=3; mosey0=True; native field5_true=True) but no phone _airdrop._tcp advertisement was seen from the Mac during the scan window",
+        "exit_code": 1
+      },
+      "discovery": {
+        "verdict": "fail",
+        "reason": "phone-side evidence shows an active AWDL session (awdl session_active=True; vdev=3; mosey0=True; native field5_true=True) but no phone _airdrop._tcp advertisement was seen from the Mac during the scan window",
+        "match_confidence": "none"
+      },
+      "phone_advertising": {
+        "state": "active",
+        "detail": "awdl session_active=True; vdev=3; mosey0=True; native field5_true=True"
+      },
+      "host": {
+        "platform": "macOS-26.5.2-arm64-arm-64bit",
+        "awdl0": {
+          "present": true,
+          "up": true,
+          "link_local": "fe80::7c7b:e8ff:fe42:297b"
+        },
+        "airdrop_discoverable_mode": "Contacts Only",
+        "wifi_power": "On",
+        "dnssd_selftest": {
+          "ok": true,
+          "interface": "awdl0",
+          "ifindex": 16,
+          "seen_on_awdl": true,
+          "seen_on_other": false
+        }
+      },
+      "scan": {
+        "peers": [],
+        "browse_modes": [
+          {
+            "mode": "awdl",
+            "ifindex": 16,
+            "flags": 1048576,
+            "added_events": 0
+          },
+          {
+            "mode": "any+awdl",
+            "ifindex": 0,
+            "flags": 1048576,
+            "added_events": 0
+          }
+        ],
+        "verdict": "none"
+      },
+      "phone": {
+        "reachable": true,
+        "awdl": {
+          "target_state": "armed=1 fault=0 vdev=3 peers=0",
+          "channel_state": "cookie=4 busy=0 fault=0 error=0 accepting=1 vdev=3 freq=5745",
+          "rx_mac_filter": "used=1 armed=1 pending=0 active=1 fault=0 clear_submitted=0 vdev=3 freq=5745 reply=1 error=0 delete_ack=0 generation=1",
+          "session_active": true,
+          "mosey0": {
+            "exists": true,
+            "ifindex": 65,
+            "tx_bytes": 936,
+            "rx_bytes": 371204
+          }
+        },
+        "native_start": {
+          "receipts": [
+            "adapter_loaded config_bytes=0->0",
+            "resolved_mosey_start_5 config_bytes=0->0",
+            "adapter_loaded config_bytes=0->0",
+            "resolved_mosey_start_5 config_bytes=0->0",
+            "adapter_loaded config_bytes=0->0",
+            "resolved_mosey_start_5 config_bytes=0->0",
+            "app_requested_channel config_bytes=149->0",
+            "fixed_channel_149_original_protocol config_bytes=0->1",
+            "field5_true config_bytes=58->60",
+            "original_start_success config_bytes=58->60",
+            "app_requested_channel config_bytes=149->0",
+            "fixed_channel_149_original_protocol config_bytes=0->1",
+            "field5_true config_bytes=58->60",
+            "original_start_success config_bytes=58->60"
+          ],
+          "field5_true": true
+        },
+        "startup_last_stage": "RECEIVE_GATE_OPEN",
+        "receive_gate_open": true,
+        "wifi": {
+          "enabled": true,
+          "connected": true,
+          "ssid": "<ssid-redacted>",
+          "frequency_mhz": 5180,
+          "coex_same149_ok": false
+        },
+        "logcat": {
+          "filtered_lines": 138,
+          "last_startup_stage": null,
+          "advertising_started_event": false,
+          "discovery_started_event": false,
+          "logcat_note": ""
+        },
+        "mosey_daemon": {
+          "discovered_peer_macs": null,
+          "max_data_tx_frame_count": null,
+          "max_data_rx_frame_count": null,
+          "synthetic_mdns_nonempty_observations": []
+        }
+      },
+      "counters": {
+        "before": {
+          "timestamp": "2026-11-10T12:37:56+08:00",
+          "tx_bytes": 936,
+          "rx_bytes": 313078,
+          "tx_packets": 12,
+          "rx_packets": 572,
+          "target": "armed=1 fault=0 vdev=3 peers=0"
+        },
+        "after": {
+          "timestamp": "2026-11-10T12:38:35+08:00",
+          "tx_bytes": 936,
+          "rx_bytes": 368430,
+          "tx_packets": 12,
+          "rx_packets": 673,
+          "target": "armed=1 fault=0 vdev=3 peers=0"
+        },
+        "delta": {
+          "available": true,
+          "tx_bytes_delta": 0,
+          "rx_bytes_delta": 55352,
+          "tx_packets_delta": 0,
+          "rx_packets_delta": 101,
+          "before": {
+            "timestamp": "2026-11-10T12:37:56+08:00",
+            "tx_bytes": 936,
+            "rx_bytes": 313078,
+            "target": "armed=1 fault=0 vdev=3 peers=0",
+            "channel": "cookie=4 busy=0 fault=0 error=0 accepting=1 vdev=3 freq=5745"
+          },
+          "after": {
+            "timestamp": "2026-11-10T12:38:35+08:00",
+            "tx_bytes": 936,
+            "rx_bytes": 368430,
+            "target": "armed=1 fault=0 vdev=3 peers=0",
+            "channel": "cookie=4 busy=0 fault=0 error=0 accepting=1 vdev=3 freq=5745"
+          }
+        }
+      },
+      "checks": [
+        {
+          "id": "host.awdl0",
+          "status": "pass",
+          "detail": "awdl0 present=True up=True link_local=fe80::7c7b:e8ff:fe42:297b mac=7e:7b:e8:42:29:7b"
+        },
+        {
+          "id": "host.dnssd_selftest",
+          "status": "pass",
+          "detail": "registered on awdl0(if=16), browse saw ['opairshare-selftest-62340-1794285476']"
+        },
+        {
+          "id": "host.airdrop_mode",
+          "status": "info",
+          "detail": "AirDrop discoverable mode on Mac: Contacts Only (does not gate Mac-side discovery of others)"
+        },
+        {
+          "id": "scan.peers",
+          "status": "info",
+          "detail": "0 AirDrop peer(s) seen"
+        },
+        {
+          "id": "phone.reachable",
+          "status": "pass",
+          "detail": "model=CPH2723 build=CPH2723_16.0.9.401(EX01) boot=32488d75-9b9a-4c47-897d-fd042fd18182"
+        },
+        {
+          "id": "phone.screen",
+          "status": "info",
+          "detail": "wakefulness=Awake locked_heuristic=False (evidence collection does not require unlock)"
+        },
+        {
+          "id": "phone.awdl_session",
+          "status": "pass",
+          "detail": "target_state=armed=1 fault=0 vdev=3 peers=0; channel_state=cookie=4 busy=0 fault=0 error=0 accepting=1 vdev=3 freq=5745; rx_mac_filter=used=1 armed=1 pending=0 active=1 fault=0 clear_submitted=0 vdev=3 freq=5745 reply=1 error=0 delete_ack=0 generation=1"
+        },
+        {
+          "id": "phone.mosey0",
+          "status": "pass",
+          "detail": "exists=True ifindex=65 tx_bytes=936 rx_bytes=371204"
+        },
+        {
+          "id": "phone.native_start",
+          "status": "pass",
+          "detail": "config-trace receipts: adapter_loaded config_bytes=0->0, resolved_mosey_start_5 config_bytes=0->0, adapter_loaded config_bytes=0->0, resolved_mosey_start_5 config_bytes=0->0, adapter_loaded config_bytes=0->0, resolved_mosey_start_5 config_bytes=0->0, app_requested_channel config_bytes=149->0, fixed_channel_149_original_protocol config_bytes=0->1, field5_true config_bytes=58->60, original_start_success config_bytes=58->60, app_requested_channel config_bytes=149->0, fixed_channel_149_original_protocol config_bytes=0->1, field5_true config_bytes=58->60, original_start_success config_bytes=58->60; wrapper invoked (field5_true)"
+        },
+        {
+          "id": "phone.advertising_cross_check",
+          "status": "info",
+          "detail": "advertising claim and AWDL session state agree"
+        },
+        {
+          "id": "phone.awdl_data_path",
+          "status": "warn",
+          "detail": "scan window mosey0 delta: rx=55352B tx=0B (rx_pkts=101 tx_pkts=0); phone receives Mac AWDL data but transmits almost nothing -> its AirDrop advertisement is not going out over the air"
+        },
+        {
+          "id": "phone.receive_gate",
+          "status": "pass",
+          "detail": "startup stages last=RECEIVE_GATE_OPEN receive_gate_open=True receive_host_ready=True"
+        },
+        {
+          "id": "phone.background_receive_host",
+          "status": "pass",
+          "detail": "no 'background receive host disabled' line in supervisor tail"
+        },
+        {
+          "id": "phone.wifi_coex",
+          "status": "warn",
+          "detail": "enabled=True connected=True station=<ssid-redacted> frequency=5180MHz required=5745MHz"
+        },
+        {
+          "id": "phone.logcat_advertising",
+          "status": "info",
+          "detail": "advertising_started_event=False discovery_started_event=False last_startup_stage=None (Java bridge event only; not proof of an on-air AWDL frame)"
+        }
+      ],
+      "missing_conditions": [
+        "扫描期间手机 mosey0 收到 55352 字节，只发出 0 字节：mosey 在收 Mac 的 AWDL 数据，但 AirDrop 广播/响应没有从空口发出（Java advertising_started 未落到数据面）",
+        "STA 当前 5180MHz，coex same149 需要 5745MHz"
+      ],
+      "notes": [
+        "Verifier 跑 30s 扫描时手机 AWDL 会话 armed=1 vdev=3 freq=5745、mosey0 存在、config-trace 已有 field5_true。",
+        "扫描窗口内 0 个 _airdrop._tcp peer；mosey0 rx +55352B / tx +0B。"
+      ]
+    },
+    {
+      "label": "2026-11-10T12:46 phone AWDL session torn down, discovery UNDETERMINED",
+      "measured_at": "2026-11-10T12:46:24+08:00",
+      "command": "tools/verify/run_verification.sh --duration 30",
+      "duration_seconds": 30,
+      "overall": {
+        "verdict": "undetermined",
+        "reason": "phone is not advertising over AWDL (no AWDL vdev/session), so Mac-side discovery cannot be measured yet; this is not a failure of the Mac tooling (its AWDL DNS-SD self-test passed)",
+        "exit_code": 2
+      },
+      "discovery": {
+        "verdict": "undetermined",
+        "reason": "phone is not advertising over AWDL (no AWDL vdev/session), so Mac-side discovery cannot be measured yet; this is not a failure of the Mac tooling (its AWDL DNS-SD self-test passed)",
+        "match_confidence": "none"
+      },
+      "phone_advertising": {
+        "state": "inactive",
+        "detail": "awdl session_active=False; vdev=255; mosey0=False; native field5_true=True"
+      },
+      "host": {
+        "platform": "macOS-26.5.2-arm64-arm-64bit",
+        "awdl0": {
+          "present": true,
+          "up": true,
+          "link_local": "fe80::20bc:a8ff:fe2c:3f9d"
+        },
+        "airdrop_discoverable_mode": "Contacts Only",
+        "wifi_power": "On",
+        "dnssd_selftest": {
+          "ok": true,
+          "interface": "awdl0",
+          "ifindex": 16,
+          "seen_on_awdl": true,
+          "seen_on_other": false
+        }
+      },
+      "scan": {
+        "peers": [
+          {
+            "instance": "5557569ec6b1",
+            "name": "5557569ec6b1",
+            "regtype": "_airdrop._tcp.",
+            "domain": "local.",
+            "ifindex": 16,
+            "interface": "awdl0",
+            "modes": [
+              "awdl",
+              "any+awdl"
+            ],
+            "txt": {},
+            "host": "86d22ad2-5446-4139-a709-fd8eda54ac5f.local.",
+            "port": 16930,
+            "addresses": [
+              "fe80::20bc:a8ff:fe2c:3f9d%awdl0"
+            ],
+            "resolved": true,
+            "first_seen": "2026-11-10T12:45:49.943+08:00",
+            "last_seen": "2026-11-10T12:45:49.943+08:00",
+            "event_count": 2,
+            "fullname": "5557569ec6b1._airdrop._tcp.local.",
+            "neighbor_mac": "22:bc:a8:2c:3f:9d",
+            "eui64_mac": "22:bc:a8:2c:3f:9d",
+            "self_advertisement": true
+          }
+        ],
+        "browse_modes": [
+          {
+            "mode": "awdl",
+            "ifindex": 16,
+            "flags": 0,
+            "added_events": 1
+          },
+          {
+            "mode": "any+awdl",
+            "ifindex": 0,
+            "flags": 1048576,
+            "added_events": 1
+          }
+        ],
+        "verdict": "found"
+      },
+      "phone": {
+        "reachable": true,
+        "awdl": {
+          "target_state": "armed=0 fault=0 vdev=255 peers=0",
+          "channel_state": "cookie=0 busy=0 fault=0 error=0 accepting=0 vdev=255 freq=0",
+          "rx_mac_filter": "used=0 armed=0 pending=0 active=0 fault=0 clear_submitted=0 vdev=255 freq=0 reply=-1 error=0 delete_ack=0 generation=0",
+          "session_active": false,
+          "mosey0": {
+            "exists": false,
+            "ifindex": null,
+            "tx_bytes": null,
+            "rx_bytes": null,
+            "mac": ""
+          }
+        },
+        "native_start": {
+          "receipts": [
+            "adapter_loaded config_bytes=0->0",
+            "resolved_mosey_start_5 config_bytes=0->0",
+            "adapter_loaded config_bytes=0->0",
+            "resolved_mosey_start_5 config_bytes=0->0",
+            "adapter_loaded config_bytes=0->0",
+            "resolved_mosey_start_5 config_bytes=0->0",
+            "app_requested_channel config_bytes=149->0",
+            "fixed_channel_149_original_protocol config_bytes=0->1",
+            "field5_true config_bytes=58->60",
+            "original_start_success config_bytes=58->60",
+            "app_requested_channel config_bytes=149->0",
+            "fixed_channel_149_original_protocol config_bytes=0->1",
+            "field5_true config_bytes=58->60",
+            "original_start_success config_bytes=58->60",
+            "adapter_loaded config_bytes=0->0",
+            "resolved_mosey_start_5 config_bytes=0->0",
+            "adapter_loaded config_bytes=0->0",
+            "resolved_mosey_start_5 config_bytes=0->0"
+          ],
+          "field5_true": true
+        },
+        "startup_last_stage": "PROVIDER_START_DONE",
+        "receive_gate_open": false,
+        "wifi": {
+          "enabled": true,
+          "connected": true,
+          "ssid": "<ssid-redacted>",
+          "frequency_mhz": 5180,
+          "coex_same149_ok": false
+        },
+        "logcat": {
+          "filtered_lines": 134,
+          "last_startup_stage": null,
+          "advertising_started_event": false,
+          "discovery_started_event": false,
+          "logcat_note": "no OShareAirDrop lines in the current logcat snapshot; the ring buffer may have rotated — rely on startup-trace/config-trace"
+        },
+        "mosey_daemon": {
+          "discovered_peer_macs": [],
+          "max_data_tx_frame_count": null,
+          "max_data_rx_frame_count": null,
+          "synthetic_mdns_nonempty_observations": []
+        }
+      },
+      "counters": {
+        "before": {
+          "timestamp": "2026-11-10T12:45:41+08:00",
+          "tx_bytes": 0,
+          "rx_bytes": 0,
+          "tx_packets": 0,
+          "rx_packets": 0,
+          "target": "armed=0 fault=0 vdev=255 peers=0"
+        },
+        "after": {
+          "timestamp": "2026-11-10T12:46:20+08:00",
+          "tx_bytes": 0,
+          "rx_bytes": 0,
+          "tx_packets": 0,
+          "rx_packets": 0,
+          "target": "armed=0 fault=0 vdev=255 peers=0"
+        },
+        "delta": {
+          "available": true,
+          "tx_bytes_delta": 0,
+          "rx_bytes_delta": 0,
+          "tx_packets_delta": 0,
+          "rx_packets_delta": 0,
+          "before": {
+            "timestamp": "2026-11-10T12:45:41+08:00",
+            "tx_bytes": 0,
+            "rx_bytes": 0,
+            "target": "armed=0 fault=0 vdev=255 peers=0",
+            "channel": "cookie=0 busy=0 fault=0 error=0 accepting=0 vdev=255 freq=0"
+          },
+          "after": {
+            "timestamp": "2026-11-10T12:46:20+08:00",
+            "tx_bytes": 0,
+            "rx_bytes": 0,
+            "target": "armed=0 fault=0 vdev=255 peers=0",
+            "channel": "cookie=0 busy=0 fault=0 error=0 accepting=0 vdev=255 freq=0"
+          }
+        }
+      },
+      "checks": [
+        {
+          "id": "host.awdl0",
+          "status": "pass",
+          "detail": "awdl0 present=True up=True link_local=fe80::20bc:a8ff:fe2c:3f9d mac=22:bc:a8:2c:3f:9d"
+        },
+        {
+          "id": "host.dnssd_selftest",
+          "status": "pass",
+          "detail": "registered on awdl0(if=16), browse saw ['opairshare-selftest-46459-1794285941']"
+        },
+        {
+          "id": "host.airdrop_mode",
+          "status": "info",
+          "detail": "AirDrop discoverable mode on Mac: Contacts Only (does not gate Mac-side discovery of others)"
+        },
+        {
+          "id": "scan.peers",
+          "status": "info",
+          "detail": "1 AirDrop peer(s) seen"
+        },
+        {
+          "id": "phone.reachable",
+          "status": "pass",
+          "detail": "model=CPH2723 build=CPH2723_16.0.9.401(EX01) boot=a2304aae-e7a3-46d1-bec5-9c644a5abfe6"
+        },
+        {
+          "id": "phone.screen",
+          "status": "info",
+          "detail": "wakefulness=Awake locked_heuristic=True (evidence collection does not require unlock)"
+        },
+        {
+          "id": "phone.awdl_session",
+          "status": "warn",
+          "detail": "target_state=armed=0 fault=0 vdev=255 peers=0; channel_state=cookie=0 busy=0 fault=0 error=0 accepting=0 vdev=255 freq=0; rx_mac_filter=used=0 armed=0 pending=0 active=0 fault=0 clear_submitted=0 vdev=255 freq=0 reply=-1 error=0 delete_ack=0 generation=0"
+        },
+        {
+          "id": "phone.mosey0",
+          "status": "warn",
+          "detail": "exists=False ifindex=None tx_bytes=None rx_bytes=None"
+        },
+        {
+          "id": "phone.native_start",
+          "status": "pass",
+          "detail": "config-trace receipts: adapter_loaded config_bytes=0->0, resolved_mosey_start_5 config_bytes=0->0, adapter_loaded config_bytes=0->0, resolved_mosey_start_5 config_bytes=0->0, adapter_loaded config_bytes=0->0, resolved_mosey_start_5 config_bytes=0->0, app_requested_channel config_bytes=149->0, fixed_channel_149_original_protocol config_bytes=0->1, field5_true config_bytes=58->60, original_start_success config_bytes=58->60, app_requested_channel config_bytes=149->0, fixed_channel_149_original_protocol config_bytes=0->1, field5_true config_bytes=58->60, original_start_success config_bytes=58->60, adapter_loaded config_bytes=0->0, resolved_mosey_start_5 config_bytes=0->0, adapter_loaded config_bytes=0->0, resolved_mosey_start_5 config_bytes=0->0; wrapper invoked (field5_true)"
+        },
+        {
+          "id": "phone.advertising_cross_check",
+          "status": "info",
+          "detail": "advertising claim and AWDL session state agree"
+        },
+        {
+          "id": "phone.awdl_data_path",
+          "status": "pass",
+          "detail": "scan window mosey0 delta: rx=0B tx=0B (rx_pkts=0 tx_pkts=0)"
+        },
+        {
+          "id": "phone.receive_gate",
+          "status": "info",
+          "detail": "startup stages last=PROVIDER_START_DONE receive_gate_open=False receive_host_ready=False"
+        },
+        {
+          "id": "phone.background_receive_host",
+          "status": "pass",
+          "detail": "no 'background receive host disabled' line in supervisor tail"
+        },
+        {
+          "id": "phone.wifi_coex",
+          "status": "warn",
+          "detail": "enabled=True connected=True station=<ssid-redacted> frequency=5180MHz required=5745MHz"
+        },
+        {
+          "id": "phone.logcat_advertising",
+          "status": "info",
+          "detail": "advertising_started_event=False discovery_started_event=False last_startup_stage=None (Java bridge event only; not proof of an on-air AWDL frame); no OShareAirDrop lines in the current logcat snapshot; the ring buffer may have rotated — rely on startup-trace/config-trace"
+        },
+        {
+          "id": "scan.self_advertisement",
+          "status": "info",
+          "detail": "1 local-sharingd record(s) excluded from peer matching (loopback advertisement of this Mac, mac=22:bc:a8:2c:3f:9d)"
+        }
+      ],
+      "missing_conditions": [
+        "手机侧 AWDL 会话未建立：opairshare_awdl_target_state=armed=0 fault=0 vdev=255 peers=0；opairshare_channel_state=cookie=0 busy=0 fault=0 error=0 accepting=0 vdev=255 freq=0；vdev=255 表示没有 AWDL vdev",
+        "mosey0 接口不存在（/sys/class/net/mosey0）",
+        "扫描窗口内只看到本机 sharingd 的 AirDrop 广告（awdl0 环回记录，MAC 与主机 awdl0 相同），没有看到手机的广播；该记录不能算作发现对端",
+        "STA 当前 5180MHz，coex same149 需要 5745MHz",
+        "接收宿主未就绪（startup-trace 无 RECEIVE_HOST_READY/RECEIVE_GATE_OPEN）"
+      ],
+      "notes": [
+        "同一时段手机侧变为 armed=0 vdev=255、无 mosey0：会话被拆除，因此无法测发现。",
+        "扫描仍能看到 1 条本机 sharingd 的 AirDrop 环回广告（MAC 22:bc:a8:2c:3f:9d 与主机 awdl0 相同），判定器将其标记 self_advertisement 并排除，没有误判为 pass。"
+      ]
+    }
+  ],
+  "observations": [
+    "Mac 侧 AWDL DNS-SD 通路证明：自检在 awdl0(if=16) 注册并发现一次性服务，且在 en0 不可见。",
+    "12:33:37 首次看到真实 _airdrop._tcp 记录（id=2922216c3b38 / UUID host / port 16930 / TXT 空）；12:41 起本机 sharingd 广告在 awdl0 环回持续可见（id=5557569ec6b1 / host 86d22ad2-...local / port 16930）。均被识别为本机广告（eui64_mac 等于主机 awdl0 MAC）。",
+    "12:41 快照中手机 mosey_daemon 的 synthetic_mdns_services 已出现 _airdrop._tcp.local 响应（mDNS 源 fe80::20bc:a8ff:fe2c:3f9d = 本机 awdl0），说明 Mac -> 手机 方向 mDNS 数据帧可达。",
+    "所有快照中均未出现以手机 mosey0 MAC（6a:c4:73:42:fa:c5）为来源的 _airdrop._tcp 广告，且手机侧 tx 增量为 0~70B，说明手机 -> Mac 的发现广播尚未真正发出。"
+  ]
+}

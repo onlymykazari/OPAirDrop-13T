@@ -34,6 +34,15 @@ public final class OShareSeedlingAssets {
     private static final String PACKAGE = "com.oneplus.oshare";
     private static final String ASSET = "OShareConfirm2.0.upk";
     private static final String ACTION_URI = "com.oplus.oshare.cardwidget";
+    /**
+     * Vendor template identity is the (id, url) pair, not a single id: the global
+     * OxygenOS 16 build ships OShareConfirm2.0 with id 268451947 and url
+     * com.oneplus.oshare, while the ColorOS baseline keeps 268451904 with url
+     * com.coloros.oshare. Accepting only one constant breaks the other build.
+     */
+    private static final java.util.Map<String, String> IDENTITIES = java.util.Map.of(
+            "268451947", "com.oneplus.oshare",
+            "268451904", "com.coloros.oshare");
     private static final int MAX_UPK = 16 * 1024 * 1024;
     private static final int MAX_EXPANDED = 32 * 1024 * 1024;
     private static volatile boolean prepared, cancelScoped;
@@ -56,6 +65,18 @@ public final class OShareSeedlingAssets {
     public static JSONObject data() {
         try { return new JSONObject(defaults); }
         catch (Exception unavailable) { return new JSONObject(); }
+    }
+
+    /** Template identity must pair the vendor id with the matching host package. */
+    static void checkIdentity(JSONObject config) throws Exception {
+        JSONObject identifier = config.getJSONObject("identifier");
+        String name = identifier.getString("name");
+        String id = identifier.getString("id");
+        String url = identifier.getString("url");
+        if (!"OShareConfirm2.0".equals(name) || !IDENTITIES.getOrDefault(id, "").equals(url)
+                || identifier.getLong("versionCode") <= 0)
+            throw new IllegalArgumentException("unrecognized native UPK identity name=" + name
+                    + " id=" + id + " url=" + url);
     }
 
     public static synchronized boolean prepare(Context context) {
@@ -87,13 +108,9 @@ public final class OShareSeedlingAssets {
             }
             if (config == null || index == null || index2 == null)
                 throw new IllegalArgumentException("incomplete native receive UPK");
-            JSONObject identifier = config.getJSONObject("identifier");
-            if (!"OShareConfirm2.0".equals(identifier.getString("name"))
-                    || !PACKAGE.equals(identifier.getString("url"))
-                    || !"268451904".equals(identifier.getString("id")))
-                throw new IllegalArgumentException("unrecognized native UPK identity");
-            long originalVersion = identifier.getLong("versionCode");
-            if (originalVersion <= 0 || index.getJSONArray("template").length() == 0
+            checkIdentity(config);
+            long originalVersion = config.getJSONObject("identifier").getLong("versionCode");
+            if (index.getJSONArray("template").length() == 0
                     || index2.getJSONArray("template").length() == 0)
                 throw new IllegalArgumentException("invalid native UPK version or layout");
             JSONObject nativeDefaults = index.getJSONObject("data");
@@ -132,7 +149,8 @@ public final class OShareSeedlingAssets {
                 && "{{instanceId}}".equals(params.optString("instanceId"));
     }
 
-    private static int[] validateTemplate(JSONObject page) throws Exception {
+    /** Package-private: the offline template test validates real vendor pages without a Context. */
+    static int[] validateTemplate(JSONObject page) throws Exception {
         int[] counts = new int[3];
         validateElements(page.getJSONArray("template"), page, counts);
         if (counts[0] == 0 || counts[1] == 0)

@@ -39,9 +39,8 @@ public final class Entry extends XposedModule {
     @Override
     public void onPackageLoaded(XposedModuleInterface.PackageLoadedParam param) {
         if (!param.isFirstPackage()) return;
-        if ("android".equals(param.getPackageName())) {
-            try { hookSystemServer(param.getDefaultClassLoader()); }
-            catch (Throwable t) { log(Log.ERROR, TAG, "system server hooks unavailable", t); }
+        if ("android".equals(param.getPackageName()) || "system".equals(param.getPackageName())) {
+            startSystemServerHooks(param.getDefaultClassLoader());
             return;
         }
         if ("com.oneplus.oshare".equals(param.getPackageName())) {
@@ -58,34 +57,151 @@ public final class Entry extends XposedModule {
     }
 
     /**
-     * The global OShare/Mosey build runs as a data app, so the framework denies
-     * the privileged-network request its discovery controller needs. The stack
-     * owns the whole radio path, so waive only this enforce call for the Mosey
-     * uid inside system_server.
+     * The global OShare/Mosey build runs as a data app, so the framework denies the
+     * privileged network / network-provider / NSD capabilities its discovery stack
+     * needs. This bridge owns the whole radio path, so waive only the checks below
+     * and only for the Mosey UID; every other caller keeps framework behavior.
+     *
+     * <p>Android 16 keeps ConnectivityService and NsdService in the updatable
+     * connectivity module, where the classes are jarjar'd under
+     * {@code android.net.connectivity.*}; the legacy names are kept as fallbacks for
+     * older builds. The exact enforcement points were read from the device's
+     * service-connectivity module:
+     * <ul>
+     *   <li>registerNetworkProvider -&gt; enforceNetworkFactoryOrSettingsPermission</li>
+     *   <li>registerNetworkAgent -&gt; hasNetworkFactoryPermission</li>
+     *   <li>requestNetwork(restricted) -&gt; enforceConnectivityRestrictedNetworksPermission
+     *       / hasConnectivityRestrictedNetworksPermission</li>
+     *   <li>NsdManager.registerService -&gt; NsdService.checkDataDeliveryPermissions</li>
+     * </ul>
      */
-    private void hookSystemServer(ClassLoader loader) throws Exception {
-        Class<?> service;
-        try { service = loader.loadClass("com.android.server.connectivity.ConnectivityService"); }
-        catch (Throwable t) { service = loader.loadClass("com.android.server.ConnectivityService"); }
-        Method enforce = service.getDeclaredMethod("enforceConnectivityRestrictedNetworksPermission");
-        enforce.setAccessible(true);
-        hook(enforce).intercept(chain -> {
-            int calling = android.os.Binder.getCallingUid();
-            int mosey = -1;
-            try {
-                Object pm = Class.forName("android.app.AppGlobals")
-                        .getMethod("getPackageManager").invoke(null);
-                Object uid = pm.getClass().getMethod("getPackageUid",
-                        String.class, int.class, int.class).invoke(pm, HOST, 0, 0);
-                if (uid instanceof Integer) mosey = (Integer) uid;
-            } catch (Throwable ignored) { /* resolve failure keeps the enforce. */ }
-            if (calling == mosey) {
-                Log.i(TAG, "privileged-network waiver applied for " + HOST);
+    private void hookSystemServer(ClassLoader loader) {
+        Class<?> connectivity = firstClass(loader, SYSTEM_CONNECTIVITY_CLASSES);
+        Class<?> nsd = firstClass(loader, SYSTEM_NSD_CLASSES);
+        if (connectivity == null || nsd == null)
+            throw new IllegalStateException("connectivity module classes unavailable: connectivity="
+                    + connectivity + " nsd=" + nsd);
+        {
+            log(Log.INFO, TAG, "system_server ConnectivityService=" + connectivity.getName());
+            hookNamed(connectivity, "hasNetworkFactoryPermission", 0, chain -> {
+                if (!moseyCaller()) return chain.proceed();
+                systemWaiver("hasNetworkFactoryPermission");
+                return true;
+            });
+            hookNamed(connectivity, "enforceNetworkFactoryOrSettingsPermission", 0, chain -> {
+                if (!moseyCaller()) return chain.proceed();
+                systemWaiver("enforceNetworkFactoryOrSettingsPermission");
                 return null;
+            });
+            hookNamed(connectivity, "hasConnectivityRestrictedNetworksPermission", 2, chain -> {
+                if (moseyUid() < 0 || ((Number) chain.getArg(0)).intValue() != moseyUid())
+                    return chain.proceed();
+                systemWaiver("hasConnectivityRestrictedNetworksPermission");
+                return true;
+            });
+            hookNamed(connectivity, "enforceConnectivityRestrictedNetworksPermission", 1, chain -> {
+                if (!moseyCaller()) return chain.proceed();
+                systemWaiver("enforceConnectivityRestrictedNetworksPermission");
+                return null;
+            });
+        }
+        {
+            log(Log.INFO, TAG, "system_server NsdService=" + nsd.getName());
+            hookNamed(nsd, "checkDataDeliveryPermissions", 2, chain -> {
+                if (moseyUid() < 0 || ((Number) chain.getArg(0)).intValue() != moseyUid())
+                    return chain.proceed();
+                systemWaiver("NsdService.checkDataDeliveryPermissions");
+                return 0; // ActivityManager.PERMISSION_GRANTED
+            });
+        }
+        systemHooksInstalled = true;
+        log(Log.INFO, TAG, "system_server waivers installed for " + HOST);
+    }
+
+    private static final String[] SYSTEM_CONNECTIVITY_CLASSES = {
+            "android.net.connectivity.com.android.server.connectivity.ConnectivityService",
+            "com.android.server.connectivity.ConnectivityService",
+            "com.android.server.ConnectivityService",
+            "android.net.connectivity.com.android.server.ConnectivityService"};
+    private static final String[] SYSTEM_NSD_CLASSES = {
+            "android.net.connectivity.com.android.server.NsdService",
+            "com.android.server.NsdService"};
+
+    private volatile boolean systemHooksInstalled;
+    private volatile int systemMoseyUid = Integer.MIN_VALUE;
+    private final java.util.Set<String> systemWaived =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Package load for system_server can precede the connectivity module classes; retry briefly. */
+    private void startSystemServerHooks(ClassLoader loader) {
+        if (systemHooksInstalled) return;
+        try { hookSystemServer(loader); return; }
+        catch (Throwable failure) { log(Log.WARN, TAG, "system_server hooks attempt failed", failure); }
+        if (systemHookAttempts.incrementAndGet() > 4) {
+            log(Log.ERROR, TAG, "system server hooks unavailable after retries");
+            return;
+        }
+        new Handler(Looper.getMainLooper()).postDelayed(() -> startSystemServerHooks(loader),
+                500L * systemHookAttempts.get());
+    }
+
+    private final java.util.concurrent.atomic.AtomicInteger systemHookAttempts =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    private static Class<?> firstClass(ClassLoader loader, String... names) {
+        ClassLoader[] loaders = {loader, ClassLoader.getSystemClassLoader(), null};
+        for (ClassLoader current : loaders) {
+            for (String name : names) {
+                try { return Class.forName(name, false, current); }
+                catch (Throwable ignored) { /* try the next loader/name */ }
             }
-            return chain.proceed();
-        });
-        log(Log.INFO, TAG, "system_server privileged-network waiver installed");
+        }
+        return null;
+    }
+
+    private void hookNamed(Class<?> owner, String name, int parameters,
+                           io.github.libxposed.api.XposedInterface.Hooker hooker) {
+        for (Method method : owner.getDeclaredMethods()) {
+            if (!method.getName().equals(name) || method.getParameterCount() != parameters) continue;
+            try {
+                method.setAccessible(true);
+                hook(method).intercept(hooker);
+                log(Log.INFO, TAG, "system_server hooked " + name + " on " + owner.getSimpleName());
+                return;
+            } catch (Throwable failure) { log(Log.WARN, TAG, "cannot hook " + name, failure); }
+        }
+        log(Log.WARN, TAG, "system_server method unavailable: " + name);
+    }
+
+    private int moseyUid() {
+        int uid = systemMoseyUid;
+        if (uid != Integer.MIN_VALUE) return uid;
+        try {
+            Object pm = Class.forName("android.app.AppGlobals")
+                    .getMethod("getPackageManager").invoke(null);
+            Object value;
+            try {
+                // Android 11+ IPackageManager takes a long flags argument.
+                value = pm.getClass().getMethod("getPackageUid",
+                        String.class, long.class, int.class).invoke(pm, HOST, 0L, 0);
+            } catch (NoSuchMethodException legacy) {
+                value = pm.getClass().getMethod("getPackageUid",
+                        String.class, int.class, int.class).invoke(pm, HOST, 0, 0);
+            }
+            if (value instanceof Integer) systemMoseyUid = uid = (Integer) value;
+        } catch (Throwable ignored) { /* unresolved UID keeps the framework check. */ }
+        return uid;
+    }
+
+    private boolean moseyCaller() {
+        int uid = moseyUid();
+        return uid >= 0 && android.os.Binder.getCallingUid() == uid;
+    }
+
+    /** One line per waived check, so the device log proves each enforcement point. */
+    private void systemWaiver(String check) {
+        if (systemWaived.add(check))
+            log(Log.INFO, TAG, "system_server waiver applied: " + check);
     }
 
     @Override
@@ -96,27 +212,6 @@ public final class Entry extends XposedModule {
     }
 
     private boolean oshareInstalled;
-
-    /** Diagnose why the host cannot see the native binder service. */
-    private void hookServiceManager(ClassLoader cl) throws Exception {
-        Class<?> sm = cl.loadClass("android.os.ServiceManager");
-        Method declared = sm.getDeclaredMethod("waitForDeclaredService", String.class);
-        hook(declared).intercept(chain -> {
-            Object result = chain.proceed();
-            log(Log.INFO, TAG, "waitForDeclaredService " + chain.getArg(0) + " -> "
-                    + (result == null ? "NULL" : result.toString()));
-            return result;
-        });
-        Method get = sm.getDeclaredMethod("getService", String.class);
-        hook(get).intercept(chain -> {
-            Object result = chain.proceed();
-            if (String.valueOf(chain.getArg(0)).contains("mosey"))
-                log(Log.INFO, TAG, "getService " + chain.getArg(0) + " -> "
-                        + (result == null ? "NULL" : result.toString()));
-            return result;
-        });
-        log(Log.INFO, TAG, "ServiceManager diagnostics installed");
-    }
 
     private void hookOShareApplication(ClassLoader loader) throws Exception {
         Method onCreate = loader.loadClass("com.oplus.oshare.OShareApplication").getDeclaredMethod("onCreate");
@@ -146,11 +241,6 @@ public final class Entry extends XposedModule {
     }
 
     private void hookApplication(ClassLoader cl) {
-        try {
-            hookServiceManager(cl);
-        } catch (Throwable t) {
-            log(Log.WARN, TAG, "ServiceManager diagnostics unavailable", t);
-        }
         try {
             Class<?> appClass = cl.loadClass("android.app.Application");
             Method attach = appClass.getDeclaredMethod("attach", Context.class);
@@ -221,21 +311,12 @@ public final class Entry extends XposedModule {
             Method start = controller.getDeclaredMethod("i", java.util.List.class,
                     loader.loadClass("byb"), boolean.class, loader.loadClass("dqd"));
             hook(start).intercept(chain -> {
-                // The Mosey network request needs signature|privileged grants a
-                // data-app install cannot hold. The driver-level coexistence
-                // (passthru_sta_coexist=3) already keeps the STA association,
-                // so mark the request as active and let byt.i take the direct
-                // path to the native radio start.
-                try {
-                    Object netReq = controller.getDeclaredField("f")
-                            .get(chain.getThisObject());
-                    if (netReq != null) {
-                        java.lang.reflect.Field active =
-                                netReq.getClass().getDeclaredField("c");
-                        active.setAccessible(true);
-                        active.setBoolean(netReq, true);
-                    }
-                } catch (Throwable ignored) { /* unchanged flow on failure. */ }
+                // Never fake the request state: forcing the request "active" makes
+                // byt.i return "Network request already active. Ignoring." and skips
+                // ConnectivityManager.requestNetwork, so the daemon never receives
+                // link-local/request data and advertises nothing (empty config).
+                // The request now runs for real; system_server grants the Mosey UID
+                // the restricted-network access without touching this path.
                 String policy = (String) Class.forName("android.os.SystemProperties")
                         .getMethod("get", String.class, String.class)
                         .invoke(null, "debug.opairshare.discovery", "");

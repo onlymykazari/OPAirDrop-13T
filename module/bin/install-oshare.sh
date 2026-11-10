@@ -64,9 +64,18 @@ fi
 installed=$(/system/bin/pm path --user 0 "$PKG" 2>/dev/null | sed -n 's/^package://p')
 case "$installed" in /data/app/*/base.apk) ;; *) echo '无法确定已安装的 OShare APK 路径'; exit 1;; esac
 [ -f "$DB" ] || { echo 'LSPosed 配置尚未创建，已安排下次开机重试。'; exit 10; }
-if CLASSPATH="$BASE/payload/native/lsposed-setup.jar" /system/bin/app_process /system/bin OPAirShareLSPosed "$DB" "$installed" >> "$STATE/oshare-install.log" 2>&1; then
+# Scope only the built-in OShare package actually installed on this device:
+# ColorOS uses com.coloros.oshare, OxygenOS com.oneplus.oshare.
+oshare_scopes=
+for oshare_candidate in com.coloros.oshare com.oneplus.oshare; do
+    if /system/bin/pm path --user 0 "$oshare_candidate" >/dev/null 2>&1;then
+        oshare_scopes="${oshare_scopes:+$oshare_scopes,}$oshare_candidate"
+    fi
+done
+if CLASSPATH="$BASE/payload/native/lsposed-setup.jar" /system/bin/app_process /system/bin OPAirShareLSPosed "$DB" "$installed" "$oshare_scopes" >> "$STATE/oshare-install.log" 2>&1; then
     rm -f "$STATE/oshare-setup-pending" "$STATE/oshare-setup-attempts"
-    echo 'OShare 已安装并启用，作用域：OShare、Mosey（主用户）。'
+    if [ -n "$oshare_scopes" ];then scope_text="${oshare_scopes}、Mosey";else scope_text=Mosey;fi
+    echo "OShare 已安装并启用，作用域：${scope_text}（主用户）。"
     if [ "$PHASE" = boot ]; then
         echo 'LSPosed 配置已更新，再重启一次以加载本次自动配置。'
         touch "$STATE/oshare-reboot-required"

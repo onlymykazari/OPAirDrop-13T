@@ -43,7 +43,7 @@ foreground_state() {
     resumed=$(grep -E 'topResumedActivity=|mResumedActivity:|ResumedActivity:' "$activities_file" || true)
     if [ -z "$resumed" ];then echo unknown;return;fi
     if { [ "$SHARE_MODE" != oshare ] && printf '%s\n' "$resumed" | grep -Eq 'com\.google\.android\.gms/[^ ]*nearby\.sharing\.'; } ||
-       { [ "$SHARE_MODE" != quickshare ] && printf '%s\n' "$resumed" | grep -Eq '(com\.coloros\.oshare/(\.ui\.ShareActivity|com\.(oplus|coloros)\.oshare\.ui\.ShareActivity)|com\.android\.intentresolver/(\.ChooserActivity(Launcher)?|com\.android\.intentresolver\.ChooserActivity(Launcher)?))([ }]|$)'; }; then
+       { [ "$SHARE_MODE" != quickshare ] && printf '%s\n' "$resumed" | grep -Eq '(com\.(coloros|oneplus)\.oshare/(\.ui\.ShareActivity|com\.(oplus|coloros|oneplus)\.oshare\.ui\.(ShareActivity|IOSShareActivity))|com\.android\.intentresolver/(\.ChooserActivity(Launcher)?|com\.android\.intentresolver\.ChooserActivity(Launcher)?))([ }]|$)'; }; then
         echo open;return
     fi
     if [ "$SHARE_MODE" != oshare ] && [ -e "$STATE/ui-session" ] &&
@@ -242,6 +242,7 @@ while same_boot "$STATE/stack-boot" && [ ! -e "$STATE/disabled" ] &&
         fi
         if [ "$receive_eligible" = 1 ] && [ "$provider_ready" = 1 ] && [ "$receive_samples" -ge 10 ];then
             if /system/bin/sh "$MODDIR/bin/receive-session.sh" ensure-ui 8>&-;then
+                receive_samples=0
                 [ "$receive_published" = 1 ] || startup_trace RECEIVE_HOST_READY
                 # Recheck module/coexistence ownership before opening admission.
                 receive_previous=$receive_published
@@ -251,8 +252,10 @@ while same_boot "$STATE/stack-boot" && [ ! -e "$STATE/disabled" ] &&
                 /system/bin/sh "$MODDIR/bin/receive-session.sh" clear 8>&-
                 receive_published=0
                 echo 'OShare receiver UI unavailable; AirDrop receive admission closed'
+                # Keep a bounded retry cadence instead of probing every cycle;
+                # receive-session.sh logs the concrete degradation reason.
+                receive_samples=-20
             fi
-            receive_samples=0
         fi
     else
         off_samples=$((off_samples+1))

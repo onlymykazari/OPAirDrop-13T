@@ -5,7 +5,9 @@ MODDIR=$(CDPATH= cd -- "${0%/*}/.." && pwd)
 . "$MODDIR/bin/common.sh"
 . "$MODDIR/bin/root-runtime.sh"
 CB="$STATE/callback"
-SYSTEM_APK=/system_ext/priv-app/MoseyApp/base.apk
+# OxygenOS mounts the OEM name (MoseyApp.apk); ColorOS and the payload use
+# base.apk. Resolve the file that is actually visible in the system view.
+SYSTEM_APK=$(mosey_system_apk /system_ext/priv-app/MoseyApp) || SYSTEM_APK=/system_ext/priv-app/MoseyApp/base.apk
 die() { echo "Callback patch: $*" >&2; exit 3; }
 digest() { sha256sum "$1" | awk '{print $1}'; }
 base_digest() { awk '$2=="base.apk" {print $1}' "$1"; }

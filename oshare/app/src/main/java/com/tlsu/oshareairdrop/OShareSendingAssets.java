@@ -16,6 +16,17 @@ import java.util.zip.ZipInputStream;
 /** Read-only contract for the installed, signed native sender template. */
 final class OShareSendingAssets {
     static final String ACTION = "pantanal.intent.business.app.system.OSHARE_SENDER_PROCESS";
+    /** Installed system copy; the global OxygenOS build keeps the same page under this package. */
+    static final String PACKAGE = "com.oneplus.oshare";
+    /**
+     * Vendor template identity is the (id, url) pair, not a single id: the global
+     * OxygenOS 16 build ships the same OShareSending2.0 page with id 268451948 and
+     * url com.oneplus.oshare, while the ColorOS baseline keeps 268451905 with url
+     * com.coloros.oshare. Accepting only one constant breaks the other build.
+     */
+    private static final java.util.Map<String, String> IDENTITIES = java.util.Map.of(
+            "268451948", "com.oneplus.oshare",
+            "268451905", "com.coloros.oshare");
     private static volatile boolean ready;
     private static long version;
     private static String defaults = "{}";
@@ -26,8 +37,8 @@ final class OShareSendingAssets {
     static synchronized boolean prepare(Context context) {
         if (ready) return true;
         try {
-            Context nativeContext = "com.oneplus.oshare".equals(context.getPackageName()) ? context
-                    : context.createPackageContext("com.oneplus.oshare", Context.CONTEXT_IGNORE_SECURITY);
+            Context nativeContext = PACKAGE.equals(context.getPackageName()) ? context
+                    : context.createPackageContext(PACKAGE, Context.CONTEXT_IGNORE_SECURITY);
             byte[] upk;
             try (InputStream input = nativeContext.getAssets().open("OShareSending2.0.upk")) {
                 upk = read(input, 16 * 1024 * 1024);
@@ -47,24 +58,33 @@ final class OShareSendingAssets {
                 }
             }
             if (config == null || page == null) throw new IllegalArgumentException("incomplete sender UPK");
-            JSONObject id = config.getJSONObject("identifier");
-            if (!"OShareSending2.0".equals(id.getString("name"))
-                    || !"268451905".equals(id.getString("id"))
-                    || !"com.oneplus.oshare".equals(id.getString("url")) || id.getLong("versionCode") <= 0)
-                throw new IllegalArgumentException("unrecognized sender UPK identity");
+            checkIdentity(config);
             JSONArray actions = config.getJSONObject("intent").getJSONArray("action");
             boolean sending = false;
             for (int i = 0; i < actions.length(); i++) sending |= ACTION.equals(actions.optString(i));
             if (!sending) throw new IllegalArgumentException("sender intent unavailable");
             validatePage(page);
             defaults = page.getJSONObject("data").toString();
-            version = id.getLong("versionCode");
+            version = config.getJSONObject("identifier").getLong("versionCode");
             ready = true;
+            Log.i(Entry.TAG, "Native sender template ready version=" + version);
             return true;
         } catch (Throwable failure) {
             Log.w(Entry.TAG, "Native sender template unavailable; using notification", failure);
             return false;
         }
+    }
+
+    /** Template identity must pair the vendor id with the matching host package. */
+    static void checkIdentity(JSONObject config) throws Exception {
+        JSONObject identifier = config.getJSONObject("identifier");
+        String name = identifier.getString("name");
+        String id = identifier.getString("id");
+        String url = identifier.getString("url");
+        if (!"OShareSending2.0".equals(name) || !IDENTITIES.getOrDefault(id, "").equals(url)
+                || identifier.getLong("versionCode") <= 0)
+            throw new IllegalArgumentException("unrecognized sender UPK identity name=" + name
+                    + " id=" + id + " url=" + url);
     }
 
     static void validatePage(JSONObject page) throws Exception {

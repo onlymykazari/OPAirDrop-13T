@@ -16,6 +16,7 @@ init_state() {{ :; }}
 same_boot() {{ [ "$(cat '{b}/keep')" = 1 ]; }}
 pid_is() {{ return 1; }}
 ''')
+  (module/'bin/transfer-power.sh').write_text((HERE.parent/'module/bin/transfer-power.sh').read_text())
   tools=b/'tools';tools.mkdir();p=tools/'flock';p.write_text('#!/bin/sh\nexit 0\n');p.chmod(0o755)
   p=tools/'sleep';p.write_text('''#!/usr/bin/env python3
 from pathlib import Path
@@ -171,6 +172,7 @@ else:
    (proc/'stat').write_text('42 (sh) S 1\n')
    (proc/'cmdline').write_bytes(b'/system/bin/sh\0'+str(module/'bin/speed-history.sh').encode()+b'\0run\0')
    common=(HERE.parent/'module/bin/common.sh').read_text().replace('STATE=/data/adb/opairshare',f'STATE={state}').replace('/proc/',str(b/'proc')+'/')
+   (module/'bin/transfer-power.sh').write_text((HERE.parent/'module/bin/transfer-power.sh').read_text())
    (module/'bin/common.sh').write_text(common)
    script=(HERE.parent/'module/bin/speed-history.sh').read_text()
    script=script.replace('/system/bin/sh "$MODDIR/bin/speed-history.sh" run >> "$D/worker.log" 2>&1 < /dev/null &','echo unexpected_worker_launch >&2; exit 1')

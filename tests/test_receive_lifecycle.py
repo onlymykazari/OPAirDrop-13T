@@ -50,6 +50,11 @@ if name=='timeout':
 elif name=='settings':
  if a[-1]=='opairshare_share_mode':
   p=b/'saved-mode';print(p.read_text() if p.exists() else 'both')
+ elif a[:2]==['get','system'] and a[-1]=='oshare_state':
+  p=b/'oshare-state';print(p.read_text().strip() if p.exists() else '0')
+ elif a[:2]==['put','system'] and a[2]=='oshare_state':
+  if f.get('state_write_fail'):sys.exit(1)
+  (b/'oshare-state').write_text(a[3]);log('setting:oshare_state:'+a[3])
  else:
   if f.get('setting')=='ERROR':sys.exit(1)
   print(f.get('setting','0'))
@@ -62,6 +67,10 @@ elif name=='setprop':
 elif name=='id':print('0')
 elif name=='pidof':
  if (b/'provider').exists():print('42')
+elif name=='pm':
+ if a and a[0]=='path' and a[-1] in (b/'packages').read_text().split():
+  print('package:/system_ext/priv-app/'+a[-1]);sys.exit(0)
+ sys.exit(1)
 elif name=='flock':
  if f.get('settings_locked') and a[-1]=='6':sys.exit(1)
 elif name=='sleep':
@@ -81,16 +90,30 @@ elif name=='dumpsys':
   elif fg=='quickshare':print('topResumedActivity= com.google.android.gms/.nearby.sharing.ShareActivity t9}')
   elif fg=='documents':print('topResumedActivity= com.android.documentsui/.PickerActivity t9}\\nActivityRecord com.google.android.gms/.nearby.sharing.ShareActivity t9}')
   elif fg=='closed':print('topResumedActivity= com.android.launcher/.Launcher t2}')
- elif a[:3]==['activity','services','com.coloros.oshare']:
-  if (b/'oshare').exists():print('ServiceRecord com.coloros.oshare/com.oplus.oshare.OShareServer')
-  if (b/'oshare-delegate').exists():print('ServiceRecord com.coloros.oshare isFgsDelegate=true')
+ elif a[:2]==['activity','services'] and len(a)>2:
+  pkg=a[2];log('services:'+pkg)
+  if pkg not in (b/'packages').read_text().split():sys.exit(0)
+  passable=(b/'oshare-state').exists() and (b/'oshare-state').read_text().strip() in ('1','2')
+  # The global OShare host kills itself when its receive switch is off; the
+  # start reply still arrives, so only a later ServiceRecord proves liveness.
+  if f.get('host_never'):sys.exit(0)
+  if f.get('host_requires_state') and not passable:sys.exit(0)
+  if (b/'oshare').exists():print('ServiceRecord '+pkg+'/com.oplus.oshare.OShareServer')
+  if (b/'oshare-delegate').exists():print('ServiceRecord '+pkg+' isFgsDelegate=true')
  elif a[:2]==['activity','service']:
   if f.get('transfer_unknown'):print('Unrecognized provider dump');sys.exit(0)
   print('ExternalSharingService state:\\nActive Transfers (0)\\nReceive provider transferring: false')
   print('OPAIRSHARE_RECEIVE busy='+str(f.get('busy',0)))
   print('OPAIRSHARE_MODE switch_ready='+str(0 if f.get('bridge_busy') else 1))
 elif name=='am':
- log('oshare:start');(b/'oshare').touch();print('Starting service: Intent { }')
+ log('oshare:start')
+ pkg=a[-1].split('/')[0]
+ if pkg not in (b/'packages').read_text().split() or f.get('start_rejected'):
+  print('Error: Not found; no service started.');sys.exit(1)
+ passable=(b/'oshare-state').exists() and (b/'oshare-state').read_text().strip() in ('1','2')
+ if f.get('host_never') or (f.get('host_requires_state') and not passable):
+  print('Starting service: Intent { }');sys.exit(0)
+ (b/'oshare').touch();print('Starting service: Intent { }')
 elif name=='cmd':
  if a==['wifi','status']:
   if f.get('wifi_error'):sys.exit(1)
@@ -148,6 +171,13 @@ else:raise RuntimeError((name,a))
 PKG=com.google.android.mosey
 COMP=$PKG/.ExternalSharingService
 SERVICE=test.native
+OSHARE_PKGS='com.coloros.oshare com.oneplus.oshare'
+oshare_pkg() {{
+ for candidate in $OSHARE_PKGS; do
+  case " $(cat '{self.base}/packages') " in *" $candidate "*) printf '%s\n' "$candidate"; return 0;; esac
+ done
+ return 1
+}}
 boot_id() {{ echo boot; }}
 same_boot() {{ [ -r "$1" ] && [ "$(cat "$1")" = boot ]; }}
 init_state() {{ :; }}
@@ -164,6 +194,8 @@ framework() {{ "$@"; }}
             (self.bin / name).write_text(code)
         for name in ['stack-boot', 'server-boot']:
             (self.state / name).write_text('boot')
+        (self.base / 'packages').write_text('com.coloros.oshare')
+        (self.base / 'oshare-state').write_text('0')
         self.env = dict(os.environ, RX_TEST_BASE=str(self.base),
                         PATH=str(self.tools) + os.pathsep + os.environ['PATH'])
 
@@ -335,6 +367,56 @@ framework() {{ "$@"; }}
         self.assertEqual(result.returncode, 9)
         self.frames([{'busy': 0}])
         self.assertEqual(self.run_script('transfer-idle.sh').returncode, 0)
+
+
+    def test_global_oshare_package_resolves_and_starts(self):
+        (self.base / 'packages').write_text('com.oneplus.oshare')
+        log = self.run_lifecycle([{'setting': '0'}] * 3)
+        self.assertIn('services:com.oneplus.oshare', log)
+        self.assertEqual(log.count('oshare:start'), 1)
+        self.assertIn('tick:0 ready:1 provider:True', log)
+
+    def test_switch_state_is_stabilized_then_restored_on_stop(self):
+        log = self.run_lifecycle([{'setting': '0', 'host_requires_state': True}, {'setting': '0'}])
+        # The first accepted start dies because the switch is off; the stable on
+        # value is written and the second start survives.
+        self.assertEqual(log.count('oshare:start'), 2)
+        self.assertIn('setting:oshare_state:2', log)
+        self.assertEqual((self.base / 'oshare-state').read_text().strip(), '2')
+        self.assertTrue((self.state / 'oshare-state-before').exists())
+        self.assertIn('tick:0 ready:1 provider:True', log)
+        result = self.run_script('receive-session.sh', 'restore-state')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('setting:oshare_state:0', (self.base / 'commands').read_text())
+        self.assertEqual((self.base / 'oshare-state').read_text().strip(), '0')
+        self.assertFalse((self.state / 'oshare-state-before').exists())
+
+    def test_host_that_never_survives_degrades_explicitly(self):
+        log = self.run_lifecycle([{'setting': '0', 'host_never': True}] * 2)
+        warmup = (self.state / 'receive-warmup.log').read_text()
+        self.assertIn('OSHARE_RECEIVE_HOST_DEGRADED', warmup)
+        self.assertIn('reason=host-not-surviving', warmup)
+        self.assertNotIn('ready:1', log)
+
+    def test_rejected_host_start_degrades_without_touching_switch(self):
+        log = self.run_lifecycle([{'setting': '0', 'start_rejected': True}] * 2)
+        warmup = (self.state / 'receive-warmup.log').read_text()
+        self.assertIn('reason=host-start-rejected', warmup)
+        self.assertEqual((self.base / 'oshare-state').read_text().strip(), '0')
+        self.assertNotIn('ready:1', log)
+
+    def test_missing_oshare_degrades_without_starting_a_host(self):
+        (self.base / 'packages').write_text('')
+        log = self.run_lifecycle([{'setting': '0'}] * 2)
+        warmup = (self.state / 'receive-warmup.log').read_text()
+        self.assertIn('reason=oshare-not-installed', warmup)
+        self.assertNotIn('oshare:start', log)
+
+    def test_missing_oshare_restore_state_is_a_noop(self):
+        self.frames([{}])
+        result = self.run_script('receive-session.sh', 'restore-state')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('setting:oshare_state', (self.base / 'commands').read_text())
 
 
 if __name__ == '__main__':

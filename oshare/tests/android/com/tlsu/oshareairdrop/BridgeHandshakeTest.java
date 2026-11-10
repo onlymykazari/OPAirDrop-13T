@@ -51,7 +51,7 @@ public final class BridgeHandshakeTest {
         Object system = thread.getMethod("systemMain").invoke(null);
         Context context = (Context) thread.getMethod("getSystemContext").invoke(system);
         HostContext.set(context);
-        int uid = context.getPackageManager().getPackageUid("com.coloros.oshare", 0);
+        int uid = context.getPackageManager().getPackageUid("com.oneplus.oshare", 0);
         int hostUid = context.getPackageManager().getPackageUid(Entry.HOST, 0);
         check(BridgeMessenger.trustedReadyUid(context, hostUid), "Mosey readiness hint rejected");
         check(!BridgeMessenger.trustedReadyUid(context, -1), "anonymous readiness hint admitted");
@@ -60,7 +60,7 @@ public final class BridgeHandshakeTest {
         Signals signals = new Signals(context);
         BridgeMessenger.install(signals);
         check(signals.sent == 1 && BridgeMessenger.READY.equals(signals.last.getAction()), "receiver readiness not announced");
-        check("com.coloros.oshare".equals(signals.last.getPackage()), "readiness hint not package-scoped");
+        check("com.oneplus.oshare".equals(signals.last.getPackage()), "readiness hint not package-scoped");
         check(BroadcastOptions.fromBundle(signals.options).isShareIdentityEnabled(), "readiness sender UID hidden");
         int[] wakeups = {0};
         BridgeMessenger.observeReadiness(signals, () -> wakeups[0]++);

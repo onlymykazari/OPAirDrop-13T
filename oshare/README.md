@@ -60,7 +60,15 @@ OShare 端使用字符串、签名、继承与调用关系查找语义角色，�
 sh tests/run.sh
 sh tests/run-android.sh
 sh tests/run-receive-dexkit-android.sh /absolute/path/to/OShare.apk baseline
+sh tests/run-sending-assets.sh /absolute/path/to/OShareSending2.0.upk
+sh tests/run-seedling-assets.sh /absolute/path/to/OShareConfirm2.0.upk
+sh tests/run-template-android.sh
 ```
+
+原生发送 / 接收模板的 `identifier` 按 (id, url) 配对校验：ColorOS 国行为
+`268451905` / `268451904` 配 `com.coloros.oshare`，OxygenOS 国际版为
+`268451948` / `268451947` 配 `com.oneplus.oshare`。只替换单个常量会让另一套
+ROM 的模板被拒绝并静默降级到普通通知。
 
 接收开关行为及真机验证范围见 [技术实现说明](../docs/TECHNICAL.md#34-airdrop-接收)。
 

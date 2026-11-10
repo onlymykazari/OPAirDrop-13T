@@ -37,10 +37,31 @@ STATE=$WORK
         self.assertEqual(self.classify('topResumedActivity= unrelated.package/.ChooserActivity t12}'), 'closed')
         self.assertEqual(self.classify('topResumedActivity= com.android.intentresolver/.ChooserActivity t12}', 'quickshare'), 'closed')
 
+    def test_regional_oshare_activities_are_recognized(self):
+        # ColorOS keeps the CN package; OxygenOS renames the package but keeps
+        # the com.oplus.oshare.* component classes and the com.coloros alias.
+        for activity in ['com.coloros.oshare/.ui.ShareActivity',
+                         'com.coloros.oshare/com.oplus.oshare.ui.ShareActivity',
+                         'com.coloros.oshare/com.coloros.oshare.ui.ShareActivity',
+                         'com.oneplus.oshare/com.oplus.oshare.ui.ShareActivity',
+                         'com.oneplus.oshare/com.oplus.oshare.ui.IOSShareActivity',
+                         'com.oneplus.oshare/com.coloros.oshare.ui.ShareActivity']:
+            with self.subTest(activity=activity):
+                self.assertEqual(self.classify('topResumedActivity= ActivityRecord{ab ' + activity + ' t12}'), 'open')
+
+    def test_oshare_lookalikes_are_closed(self):
+        for activity in ['com.oneplus.oshare/.ui.OtherActivity',
+                         'com.oneplus.oshare/com.oplus.oshare.ui.ShareActivityOther',
+                         'com.example.oneplus.oshare/com.oplus.oshare.ui.ShareActivity',
+                         'com.oneplus.oshare/ui.ShareActivity']:
+            with self.subTest(activity=activity):
+                self.assertEqual(self.classify('topResumedActivity= ' + activity + ' t12}'), 'closed')
+
     def test_existing_entrances_and_unknown_state(self):
         self.assertEqual(self.classify('topResumedActivity= com.coloros.oshare/.ui.ShareActivity t12}'), 'open')
         self.assertEqual(self.classify('topResumedActivity= com.google.android.gms/.nearby.sharing.ShareActivity t12}'), 'open')
         self.assertEqual(self.classify('topResumedActivity= com.google.android.gms/.nearby.sharing.ShareActivity t12}', 'oshare'), 'closed')
+        self.assertEqual(self.classify('topResumedActivity= com.oneplus.oshare/com.oplus.oshare.ui.ShareActivity t12}', 'quickshare'), 'closed')
         self.assertEqual(self.classify(''), 'unknown')
         self.assertEqual(self.classify('', failure=True), 'unknown')
 

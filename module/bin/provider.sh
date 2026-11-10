@@ -12,11 +12,20 @@ case "${1:-status}" in
         if echo "$records" | grep -q 'isFgsDelegate=true'; then echo foreground_delegate=yes; else echo foreground_delegate=no; fi
         ;;
     ensure|adopt)
-        /system/bin/sh "$MODDIR/bin/app-check.sh" || exit 3
+        # Authentication restores the signed APK view before starting the
+        # original provider, while normal operation runs the callback-patched
+        # view. Accept either verified view here; callback.sh owns the exact
+        # mount state and app-check.sh patched/original remain strict.
+        if ! /system/bin/sh "$MODDIR/bin/app-check.sh" 2>/dev/null; then
+            /system/bin/sh "$MODDIR/bin/app-check.sh" original || exit 3
+        fi
         framework service check "$SERVICE" | grep -q ': found' || { echo 'Native service absent'; exit 3; }
         # Boot receiver disabled the component when native service was absent.
         framework pm enable --user 0 "$PKG" >/dev/null
         framework pm enable --user 0 "$COMP" >/dev/null
+        # release() force-stops the package into the stopped state; an explicit
+        # start cannot wake it again. unstop is idempotent.
+        framework pm unstop --user 0 "$PKG" >/dev/null 2>&1 || true
         trap 'framework cmd deviceidle tempwhitelist -r "$PKG" >/dev/null 2>&1 || true' EXIT
         records=$(active_services)
         if ! echo "$records" | grep -q 'ExternalSharingService'; then
@@ -45,6 +54,18 @@ case "${1:-status}" in
         echo "PROVIDER_READY pid=$(pidof "$PKG") foreground_delegate=yes"
         ;;
     release)
+        # Disabling or force-stopping a receiving Mosey process also kills it,
+        # which tears down the native AWDL caller and disables advertising. Keep
+        # the provider, its delegate and the process while a receive admission or
+        # transfer owns them; the caller decides to retry after it becomes idle.
+        if [ "$(getprop debug.opairshare.receive.ready 2>/dev/null)" = 1 ];then
+            echo 'Provider retained: background receive admission is open'
+            exit 0
+        fi
+        if ! /system/bin/sh "$MODDIR/bin/transfer-idle.sh" >/dev/null 2>&1;then
+            echo 'Provider retained: transfer or radio state is busy'
+            exit 0
+        fi
         framework pm disable-user --user 0 "$PKG"
         framework am force-stop --user 0 "$PKG"
         if same_boot "$STATE/delegate-owned"; then

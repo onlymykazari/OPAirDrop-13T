@@ -76,6 +76,8 @@ public final class OShareReceiveResolver {
                 for (java.util.Iterator<String> it = json.keys(); it.hasNext();) {
                     String key = it.next(); values.put(key, json.getString(key));
                 }
+                module.log(Log.INFO, Entry.TAG, "OSHARE_RECEIVE_DEX_CACHE_HIT schema=" + SCHEMA
+                        + " roles=" + values.size());
                 return new Roles(values, loader);
             }
         } catch (Exception ignored) { /* Re-scan a missing, stale or unbindable cache. */ }

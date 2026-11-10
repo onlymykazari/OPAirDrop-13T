@@ -78,7 +78,7 @@ status() {
            ! printf '%s\n' "$matcher" | grep -q '^used=0 armed=0 pending=0 active=0 fault=0';then editable=off;fi
     fi
     quickshare=$(app_state com.google.android.mosey)
-    oshare=$(app_state com.coloros.oshare)
+    oshare=$(oshare_app_state)
     awdl=stopped
     if [ -r "$P/opairshare_channel_state" ] && [ -n "$(pidof mosey_server 2>/dev/null || true)" ];then awdl=running;fi
     json_object \

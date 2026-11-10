@@ -15,6 +15,8 @@ class Settings(unittest.TestCase):
         self.tools=self.base/'tools';self.tools.mkdir()
         self.common=f'''STATE='{self.state}'
 PKG=com.google.android.mosey
+OSHARE_PKGS='com.coloros.oshare com.oneplus.oshare'
+oshare_pkg() {{ echo com.oneplus.oshare; }}
 init_state() {{ :; }}
 same_boot() {{ return 1; }}
 pid_is() {{ return 1; }}

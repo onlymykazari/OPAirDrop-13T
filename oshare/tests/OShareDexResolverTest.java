@@ -29,6 +29,13 @@ public final class OShareDexResolverTest {
             }
             Map<String, String> roles = OShareDexResolver.resolve(dex);
             Map<String, String> chooserRoles = OShareChooserResolver.scan(dex, roles);
+            // The vendor fixtures only model transport/chooser roles; scan the
+            // presentation capability on real APKs (default/scan mode) only.
+            if (args.length <= 2 || args[2].equals("scan")) {
+                Map<String, String> seedlingRoles = OShareSeedlingResolver.scan(dex);
+                check(seedlingRoles.size() == 2, "missing seedling roles: " + seedlingRoles);
+                seedlingRoles.forEach((key, value) -> System.out.println("seedling." + key + "=" + value));
+            }
             check(chooserRoles.size() == 6, "missing chooser roles: " + chooserRoles);
             chooserRoles.forEach((key, value) -> System.out.println("chooser." + key + "=" + value));
             roles.forEach((key, value) -> System.out.println(key + "=" + value));

@@ -27,3 +27,16 @@ app_state() {
         echo idle
     else echo not_installed;fi
 }
+
+oshare_app_state() {
+    # A running host answers without a PackageManager query; only resolve the
+    # installed regional package when neither candidate process is running.
+    for oshare_candidate in $OSHARE_PKGS; do
+        if [ -n "$(pidof "$oshare_candidate" 2>/dev/null || true)" ];then
+            echo running
+            return 0
+        fi
+    done
+    oshare_installed_pkg=$(oshare_pkg) || { echo not_installed; return 0; }
+    app_state "$oshare_installed_pkg"
+}

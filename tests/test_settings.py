@@ -86,6 +86,12 @@ class Settings(m.Settings):
   name='-- -f a=b \\n \\t "quoted" 📱'
   data=json.loads(self.run_api('name-set',name.encode().hex()).stdout)
   self.assertEqual(data['airdrop_name'],name)
+ def test_oshare_field_uses_resolved_package_state(self):
+  (self.tools/'pidof').write_text('#!/bin/sh\nexit 1\n');(self.tools/'pidof').chmod(0o755)
+  with (self.bin/'common.sh').open('a') as f:
+   f.write('\noshare_pkg() { echo com.oneplus.oshare; }\nframework() { case "$*" in *"pm path"*) echo "package:/product/priv-app/OShare/OShare.apk";;*) cat "'+str(self.base/'wifi')+'";;esac; }\n')
+  data=json.loads(self.run_api('status').stdout)
+  self.assertEqual(data['oshare'],'idle')
  def test_running_apps_skip_package_manager_queries(self):
   (self.tools/'pidof').write_text('#!/bin/sh\necho 42\n')
   (self.tools/'pidof').chmod(0o755)

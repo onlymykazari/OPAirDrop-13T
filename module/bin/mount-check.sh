@@ -30,8 +30,13 @@ for rel in system_ext/bin/mosey_server system_ext/lib64/libmosey_daemon_ffi.so \
 done
 while read -r expected name; do
     [ -n "$name" ] || continue
-    if [ ! -r "$DEVICE_ROOT/system_ext/priv-app/MoseyApp/$name" ]; then
-        echo "Mount check: missing system APK: $name" >&2; failed=1
+    check_name=$name
+    if [ "$name" = base.apk ] && [ ! -e "$DEVICE_ROOT/system_ext/priv-app/MoseyApp/$name" ] &&
+       [ -e "$DEVICE_ROOT/system_ext/priv-app/MoseyApp/MoseyApp.apk" ]; then
+        check_name=MoseyApp.apk
+    fi
+    if [ ! -s "$DEVICE_ROOT/system_ext/priv-app/MoseyApp/$check_name" ]; then
+        echo "Mount check: missing system APK or empty payload: $check_name" >&2; failed=1
     fi
 done < "$BASE/APP-SHA256SUMS"
 if [ "$failed" != 0 ]; then

@@ -22,7 +22,7 @@ public class AppearanceStateTest {
   Looper.prepareMainLooper();Class<?> at=Class.forName("android.app.ActivityThread");
   Object thread=at.getDeclaredMethod("systemMain").invoke(null);
   Context sys=(Context)at.getDeclaredMethod("getSystemContext").invoke(thread);
-  Context raw=sys.createPackageContext("com.coloros.oshare",Context.CONTEXT_IGNORE_SECURITY);
+  Context raw=sys.createPackageContext("com.oneplus.oshare",Context.CONTEXT_IGNORE_SECURITY);
   Map<String,String> saved=new HashMap<>();
   SharedPreferences.Editor editor=(SharedPreferences.Editor)Proxy.newProxyInstance(SharedPreferences.class.getClassLoader(),new Class<?>[]{SharedPreferences.Editor.class},(self,m,a)->{
    if(m.getName().equals("putString")){saved.put((String)a[0],(String)a[1]);return self;}

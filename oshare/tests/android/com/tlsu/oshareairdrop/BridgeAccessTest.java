@@ -15,7 +15,7 @@ public final class BridgeAccessTest {
         Object main = thread.getMethod("systemMain").invoke(null);
         Context context = (Context) thread.getMethod("getSystemContext").invoke(main);
         HostContext.set(context);
-        int oshare = context.getPackageManager().getPackageUid("com.coloros.oshare", 0);
+        int oshare = context.getPackageManager().getPackageUid("com.oneplus.oshare", 0);
         int module = context.getPackageManager().getPackageUid("com.tlsu.oshareairdrop", 0);
         check(BridgeMessenger.allowedUid(oshare), "OShare UID rejected");
         check(BridgeMessenger.allowedUid(module), "module UID rejected");

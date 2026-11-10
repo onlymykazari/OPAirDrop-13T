@@ -3,6 +3,42 @@ STATE=/data/adb/opairshare
 PKG=com.google.android.mosey
 COMP=$PKG/.ExternalSharingService
 SERVICE=com.google.android.moseyservice.IMoseyService/default
+# OShare is com.coloros.oshare on ColorOS and com.oneplus.oshare on OxygenOS;
+# both built-in builds declare the com.oplus.oshare.* components. Resolve the
+# installed package instead of assuming one regional name.
+OSHARE_PKGS='com.coloros.oshare com.oneplus.oshare'
+oshare_installed() {
+    framework timeout 4 pm path --user 0 "$1" 2>/dev/null | grep -q '^package:'
+}
+oshare_pkg() {
+    for oshare_candidate in $OSHARE_PKGS; do
+        if oshare_installed "$oshare_candidate"; then
+            printf '%s\n' "$oshare_candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+# The global OxygenOS image ships the Mosey priv-app as MoseyApp/MoseyApp.apk,
+# while the module payload and the ColorOS image use base.apk. PackageManager's
+# cached system scan list expects the OEM file name, so a module that only
+# provides base.apk is skipped entirely. Accept both names and prefer the OEM
+# one that is actually mounted.
+mosey_system_apk_name() {
+    mosey_dir=${1:-/system_ext/priv-app/MoseyApp}
+    for mosey_name in MoseyApp.apk base.apk; do
+        if [ -f "$mosey_dir/$mosey_name" ]; then
+            printf '%s\n' "$mosey_name"
+            return 0
+        fi
+    done
+    return 1
+}
+mosey_system_apk() {
+    mosey_dir=${1:-/system_ext/priv-app/MoseyApp}
+    mosey_name=$(mosey_system_apk_name "$mosey_dir") || return 1
+    printf '%s\n' "$mosey_dir/$mosey_name"
+}
 boot_id() { cat /proc/sys/kernel/random/boot_id; }
 loaded() { grep -q "^$1 " /proc/modules; }
 same_boot() { [ -r "$1" ] && [ "$(cat "$1")" = "$(boot_id)" ]; }
@@ -33,12 +69,12 @@ framework() {
             fw_seconds=$1; shift
             fw_child=$1; shift
             case "$fw_child" in
-                am|cmd|dumpsys|pm|service|svc) ;;
+                am|cmd|dumpsys|pm|service|svc|settings) ;;
                 *) echo "Unsupported timed framework tool: $fw_child" >&2; return 2;;
             esac
             set -- /system/bin/timeout "$fw_seconds" "/system/bin/$fw_child" "$@"
             ;;
-        am|cmd|dumpsys|pm|service|svc) set -- "/system/bin/$fw_tool" "$@";;
+        am|cmd|dumpsys|pm|service|svc|settings) set -- "/system/bin/$fw_tool" "$@";;
         /*) set -- "$fw_tool" "$@";;
         *) echo "Unsupported framework tool: $fw_tool" >&2; return 2;;
     esac
@@ -120,4 +156,96 @@ turbo_module_args() {
     fi
     if [ -e "$STATE/turbo-vht" ]; then phy=3; mcs=8; else phy=2; mcs=7; fi
     echo "passthru_awdl_amsdu=2 passthru_awdl_amsdu_max=4 passthru_awdl_amsdu_bytes=6000 passthru_awdl_phy=$phy passthru_awdl_mcs=$mcs"
+}
+
+boot_log() {
+    printf '%s\n' "$*" >> "$STATE/boot-start.log" 2>/dev/null || true
+    if command -v log >/dev/null 2>&1; then
+        log -t opairshare-quickshare "r24 $*" >/dev/null 2>&1 || true
+    fi
+}
+boot_retryable_rc() {
+    # control.sh start rolls the whole stack back before it returns a failure.
+    # Only states that can settle later during boot are retried: Wi-Fi HAL or
+    # resume (4), native Binder (5), provider/authentication (6), radio cleanup
+    # (7) and session/Wi-Fi restore (8). Admission and ABI errors never retry.
+    case "$1" in
+        4|5|6|7|8) return 0;;
+    esac
+    return 1
+}
+boot_rollback_complete() {
+    # A failed start must have restored the stock stack before another attempt;
+    # stale ownership markers mean the rollback did not complete.
+    for boot_marker in stack-boot qca-swapped mac-swapped provider-added restoring hal-paused; do
+        [ ! -e "$STATE/$boot_marker" ] || return 1
+    done
+}
+boot_unlocked() {
+    [ "$(getprop sys.user.0.ce_available 2>/dev/null)" = true ] && return 0
+    framework timeout 5 dumpsys user 2>/dev/null | grep -q 'State: RUNNING_UNLOCKED'
+}
+boot_wait_unlock() {
+    # Before the first unlock Mosey's credential-encrypted storage is not
+    # available, so the provider/authentication stage fails by design. Wait for
+    # the user (bounded to five minutes) instead of repeating full driver swaps.
+    boot_wait=0
+    while [ "$boot_wait" -lt 60 ]; do
+        [ -e "$STATE/boot-retry-active" ] && [ -e "$STATE/autostart" ] &&
+            [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || return 1
+        boot_unlocked && return 0
+        sleep 5
+        boot_wait=$((boot_wait+1))
+    done
+    echo 'BOOT_UNLOCK_WAIT_TIMEOUT: continuing with a bounded retry' >&2
+    return 0
+}
+boot_start_with_retries() {
+    boot_max_attempts=${1:-3}
+    boot_attempt=0
+    boot_rc=1
+    : > "$STATE/boot-start.log"
+    while [ "$boot_attempt" -lt "$boot_max_attempts" ]; do
+        boot_attempt=$((boot_attempt+1))
+        startup_trace BOOT_START_ATTEMPT
+        printf '\n=== boot start attempt %s of %s ===\n' "$boot_attempt" "$boot_max_attempts" >> "$STATE/boot-start.log"
+        if /system/bin/sh "$MODDIR/bin/control.sh" start >> "$STATE/boot-start.log" 2>&1; then
+            boot_rc=0
+        else
+            boot_rc=$?
+        fi
+        if [ "$boot_rc" = 0 ]; then
+            startup_trace BOOT_START_READY
+            rm -f "$STATE/boot-retry-active"
+            return 0
+        fi
+        boot_log "boot start attempt $boot_attempt failed rc=$boot_rc"
+        startup_trace BOOT_START_FAILED
+        if ! boot_retryable_rc "$boot_rc"; then
+            boot_log 'boot start failed with a non-transient error; no retry'
+            break
+        fi
+        if ! boot_rollback_complete; then
+            boot_log 'stack rollback incomplete; no retry'
+            break
+        fi
+        if [ "$boot_attempt" -ge "$boot_max_attempts" ]; then break; fi
+        # These markers belong to the attempt that just rolled back and are
+        # cleared only here, never by an unrelated failure path.
+        rm -f "$STATE/disabled" "$STATE/startup-incomplete"
+        touch "$STATE/boot-retry-active" || break
+        if ! boot_wait_unlock; then
+            boot_log 'boot retry cancelled by an explicit stop'
+            break
+        fi
+        boot_delay=$((boot_attempt*15))
+        boot_log "retrying boot start in ${boot_delay}s"
+        startup_trace BOOT_START_RETRY_WAIT
+        sleep "$boot_delay"
+    done
+    rm -f "$STATE/boot-retry-active"
+    # Tag the failure with the boot it happened in. An explicit user stop
+    # leaves an empty marker, which stays persistent across reboots.
+    boot_id > "$STATE/disabled"
+    return "$boot_rc"
 }
