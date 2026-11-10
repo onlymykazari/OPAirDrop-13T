@@ -4,6 +4,7 @@
 #include <android/binder_ibinder.h>
 #include <android/binder_parcel.h>
 #include <android/binder_status.h>
+#include <android/log.h>
 #include <dlfcn.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -38,6 +39,8 @@ static binder_status_t query_unsupported(AParcel *out)
 static binder_status_t transaction(AIBinder *binder, transaction_code_t code,
                                   const AParcel *in, AParcel *out)
 {
+    __android_log_print(ANDROID_LOG_INFO, "OPAirShareCapability",
+                        "IMoseyService transaction code=%d", code);
     if (code == 4) return query_unsupported(out);
     AIBinder_Class_onTransact original = atomic_load(&original_transaction);
     return original ? original(binder, code, in, out) : STATUS_UNKNOWN_TRANSACTION;

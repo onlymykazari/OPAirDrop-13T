@@ -117,7 +117,7 @@ final class ReceiveFiles {
                 ContentValues values = new ContentValues();
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0);
                 if (resolver.update(uri, values, null, null) != 1) throw new IllegalStateException("保存文件失败");
-                context.grantUriPermission("com.coloros.oshare", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                context.grantUriPermission("com.oneplus.oshare", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             }
             cleanupStaging(context);
             return result;

@@ -32,7 +32,7 @@ public final class OPAirShareLSPosed {
         } else if (layout.equals("legacy")) {
             sql.add("UPDATE modules SET enabled=1 WHERE module_pkg_name=" + pkg);
         } else throw new IllegalArgumentException("unknown LSPosed schema");
-        for (String target : new String[]{"com.coloros.oshare", "com.google.android.mosey"}) {
+        for (String target : new String[]{"com.oneplus.oshare", "com.google.android.mosey", "android"}) {
             if (layout.equals("modern")) {
                 sql.add("INSERT OR IGNORE INTO scope (module_pkg_name,app_pkg_name,user_id) VALUES (" + pkg + "," + quote(target) + ",0)");
             } else {

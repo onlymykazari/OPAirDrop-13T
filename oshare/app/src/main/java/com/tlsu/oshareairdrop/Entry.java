@@ -39,7 +39,12 @@ public final class Entry extends XposedModule {
     @Override
     public void onPackageLoaded(XposedModuleInterface.PackageLoadedParam param) {
         if (!param.isFirstPackage()) return;
-        if ("com.coloros.oshare".equals(param.getPackageName())) {
+        if ("android".equals(param.getPackageName())) {
+            try { hookSystemServer(param.getDefaultClassLoader()); }
+            catch (Throwable t) { log(Log.ERROR, TAG, "system server hooks unavailable", t); }
+            return;
+        }
+        if ("com.oneplus.oshare".equals(param.getPackageName())) {
             try { hookOShareApplication(param.getDefaultClassLoader()); }
             catch (Throwable t) { log(Log.ERROR, TAG, "unsupported OShare APK", t); }
             return;
@@ -52,6 +57,37 @@ public final class Entry extends XposedModule {
 
     }
 
+    /**
+     * The global OShare/Mosey build runs as a data app, so the framework denies
+     * the privileged-network request its discovery controller needs. The stack
+     * owns the whole radio path, so waive only this enforce call for the Mosey
+     * uid inside system_server.
+     */
+    private void hookSystemServer(ClassLoader loader) throws Exception {
+        Class<?> service;
+        try { service = loader.loadClass("com.android.server.connectivity.ConnectivityService"); }
+        catch (Throwable t) { service = loader.loadClass("com.android.server.ConnectivityService"); }
+        Method enforce = service.getDeclaredMethod("enforceConnectivityRestrictedNetworksPermission");
+        enforce.setAccessible(true);
+        hook(enforce).intercept(chain -> {
+            int calling = android.os.Binder.getCallingUid();
+            int mosey = -1;
+            try {
+                Object pm = Class.forName("android.app.AppGlobals")
+                        .getMethod("getPackageManager").invoke(null);
+                Object uid = pm.getClass().getMethod("getPackageUid",
+                        String.class, int.class, int.class).invoke(pm, HOST, 0, 0);
+                if (uid instanceof Integer) mosey = (Integer) uid;
+            } catch (Throwable ignored) { /* resolve failure keeps the enforce. */ }
+            if (calling == mosey) {
+                Log.i(TAG, "privileged-network waiver applied for " + HOST);
+                return null;
+            }
+            return chain.proceed();
+        });
+        log(Log.INFO, TAG, "system_server privileged-network waiver installed");
+    }
+
     @Override
     public void onPackageReady(XposedModuleInterface.PackageReadyParam param) {
         if (!HOST.equals(param.getPackageName())) return;
@@ -60,6 +96,27 @@ public final class Entry extends XposedModule {
     }
 
     private boolean oshareInstalled;
+
+    /** Diagnose why the host cannot see the native binder service. */
+    private void hookServiceManager(ClassLoader cl) throws Exception {
+        Class<?> sm = cl.loadClass("android.os.ServiceManager");
+        Method declared = sm.getDeclaredMethod("waitForDeclaredService", String.class);
+        hook(declared).intercept(chain -> {
+            Object result = chain.proceed();
+            log(Log.INFO, TAG, "waitForDeclaredService " + chain.getArg(0) + " -> "
+                    + (result == null ? "NULL" : result.toString()));
+            return result;
+        });
+        Method get = sm.getDeclaredMethod("getService", String.class);
+        hook(get).intercept(chain -> {
+            Object result = chain.proceed();
+            if (String.valueOf(chain.getArg(0)).contains("mosey"))
+                log(Log.INFO, TAG, "getService " + chain.getArg(0) + " -> "
+                        + (result == null ? "NULL" : result.toString()));
+            return result;
+        });
+        log(Log.INFO, TAG, "ServiceManager diagnostics installed");
+    }
 
     private void hookOShareApplication(ClassLoader loader) throws Exception {
         Method onCreate = loader.loadClass("com.oplus.oshare.OShareApplication").getDeclaredMethod("onCreate");
@@ -89,6 +146,11 @@ public final class Entry extends XposedModule {
     }
 
     private void hookApplication(ClassLoader cl) {
+        try {
+            hookServiceManager(cl);
+        } catch (Throwable t) {
+            log(Log.WARN, TAG, "ServiceManager diagnostics unavailable", t);
+        }
         try {
             Class<?> appClass = cl.loadClass("android.app.Application");
             Method attach = appClass.getDeclaredMethod("attach", Context.class);
@@ -159,6 +221,21 @@ public final class Entry extends XposedModule {
             Method start = controller.getDeclaredMethod("i", java.util.List.class,
                     loader.loadClass("byb"), boolean.class, loader.loadClass("dqd"));
             hook(start).intercept(chain -> {
+                // The Mosey network request needs signature|privileged grants a
+                // data-app install cannot hold. The driver-level coexistence
+                // (passthru_sta_coexist=3) already keeps the STA association,
+                // so mark the request as active and let byt.i take the direct
+                // path to the native radio start.
+                try {
+                    Object netReq = controller.getDeclaredField("f")
+                            .get(chain.getThisObject());
+                    if (netReq != null) {
+                        java.lang.reflect.Field active =
+                                netReq.getClass().getDeclaredField("c");
+                        active.setAccessible(true);
+                        active.setBoolean(netReq, true);
+                    }
+                } catch (Throwable ignored) { /* unchanged flow on failure. */ }
                 String policy = (String) Class.forName("android.os.SystemProperties")
                         .getMethod("get", String.class, String.class)
                         .invoke(null, "debug.opairshare.discovery", "");

@@ -115,7 +115,7 @@ public final class BridgeMessenger {
         Context context = hostContext;
         if (context == null) return;
         try {
-            context.sendBroadcast(new Intent(READY).setPackage("com.coloros.oshare"), null,
+            context.sendBroadcast(new Intent(READY).setPackage("com.oneplus.oshare"), null,
                     BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());
         } catch (RuntimeException failure) { Log.w(TAG, "bridge ready hint failed", failure); }
     }
@@ -153,12 +153,12 @@ public final class BridgeMessenger {
         String[] packages = context.getPackageManager().getPackagesForUid(uid);
         if (packages == null) return false;
         for (String name : packages)
-            if (name.equals("com.coloros.oshare") || name.equals("com.tlsu.oshareairdrop") || uid == Process.myUid()) return true;
+            if (name.equals("com.oneplus.oshare") || name.equals("com.tlsu.oshareairdrop") || uid == Process.myUid()) return true;
         return false;
     }
 
     private static boolean oshareUid(int uid) {
-        try { return HostContext.get().getPackageManager().getPackageUid("com.coloros.oshare", 0) == uid; }
+        try { return HostContext.get().getPackageManager().getPackageUid("com.oneplus.oshare", 0) == uid; }
         catch (Exception failure) { return false; }
     }
 

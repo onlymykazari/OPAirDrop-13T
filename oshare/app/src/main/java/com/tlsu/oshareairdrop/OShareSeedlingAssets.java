@@ -31,7 +31,7 @@ import java.util.zip.ZipInputStream;
  * phase; native OShare events without that marker remain native events.
  */
 public final class OShareSeedlingAssets {
-    private static final String PACKAGE = "com.coloros.oshare";
+    private static final String PACKAGE = "com.oneplus.oshare";
     private static final String ASSET = "OShareConfirm2.0.upk";
     private static final String ACTION_URI = "com.oplus.oshare.cardwidget";
     private static final int MAX_UPK = 16 * 1024 * 1024;

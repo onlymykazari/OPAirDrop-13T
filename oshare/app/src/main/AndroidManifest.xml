@@ -5,7 +5,7 @@
 
     <queries>
         <package android:name="com.google.android.mosey" />
-        <package android:name="com.coloros.oshare" />
+        <package android:name="com.oneplus.oshare" />
     </queries>
 
     <application

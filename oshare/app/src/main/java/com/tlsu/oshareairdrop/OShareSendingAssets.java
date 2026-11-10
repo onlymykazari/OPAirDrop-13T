@@ -26,8 +26,8 @@ final class OShareSendingAssets {
     static synchronized boolean prepare(Context context) {
         if (ready) return true;
         try {
-            Context nativeContext = "com.coloros.oshare".equals(context.getPackageName()) ? context
-                    : context.createPackageContext("com.coloros.oshare", Context.CONTEXT_IGNORE_SECURITY);
+            Context nativeContext = "com.oneplus.oshare".equals(context.getPackageName()) ? context
+                    : context.createPackageContext("com.oneplus.oshare", Context.CONTEXT_IGNORE_SECURITY);
             byte[] upk;
             try (InputStream input = nativeContext.getAssets().open("OShareSending2.0.upk")) {
                 upk = read(input, 16 * 1024 * 1024);
@@ -50,7 +50,7 @@ final class OShareSendingAssets {
             JSONObject id = config.getJSONObject("identifier");
             if (!"OShareSending2.0".equals(id.getString("name"))
                     || !"268451905".equals(id.getString("id"))
-                    || !"com.coloros.oshare".equals(id.getString("url")) || id.getLong("versionCode") <= 0)
+                    || !"com.oneplus.oshare".equals(id.getString("url")) || id.getLong("versionCode") <= 0)
                 throw new IllegalArgumentException("unrecognized sender UPK identity");
             JSONArray actions = config.getJSONObject("intent").getJSONArray("action");
             boolean sending = false;

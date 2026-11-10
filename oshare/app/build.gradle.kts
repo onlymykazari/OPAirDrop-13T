@@ -14,12 +14,12 @@ fun signingValue(name: String): String? = signingProperties.getProperty(name) ?:
 
 android {
     namespace = "com.tlsu.oshareairdrop"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.tlsu.oshareairdrop"
         minSdk = 35
-        targetSdk = 37
+        targetSdk = 36
         versionCode = providers.gradleProperty("opairshareVersionCode").orNull?.toInt()
             ?: moduleProperties.getProperty("versionCode").toInt()
         versionName = providers.gradleProperty("opairshareVersionName").orNull

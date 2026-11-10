@@ -116,8 +116,10 @@ public final class OShareDexResolver {
                 .name("onResume").paramCount(0).returnType("void"));
         method("activity.destroy", MethodMatcher.create().declaredClass(activity.getName())
                 .name("onDestroy").paramCount(0).returnType("void"));
+        // Global builds pass a boolean through the Kotlin updateUi wrapper;
+        // anchor by string and return type alone.
         method("activity.update", MethodMatcher.create().declaredClass(activity.getName())
-                .usingStrings("updateUi isEmptyLast true").paramCount(0).returnType("void"));
+                .usingStrings("updateUi isEmptyLast true").returnType("void"));
         method("activity.list", MethodMatcher.create().declaredClass(activity.getName())
                 .usingStrings("showDeviceList").paramCount(0).returnType("void"));
         method("activity.panel", MethodMatcher.create().declaredClass(activity.getName())
