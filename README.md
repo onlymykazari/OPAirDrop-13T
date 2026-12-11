@@ -1,16 +1,37 @@
 # OPAirDrop
 
-作者：TimelessU
+作者：TimelessU（上游） · 本移植分支：onlymykazari
 
 > **OnePlus 13T（国际版 OxygenOS 16）移植分支**
 > 当前分支在上游 v1.0.31 基础上适配了一加 13T（CPH2723 / OxygenOS 16.1.0 / Android 16），
 > 已在真机验证 AirDrop 双向收发。移植说明、根因与使用条件见
-> [docs/ONEPLUS13T-PORT.md](docs/ONEPLUS13T-PORT.md)，构建产物见 Releases。
+> [docs/ONEPLUS13T-PORT.md](docs/ONEPLUS13T-PORT.md)，构建产物见
+> [Releases](../../releases)。
 > 建议 Wi-Fi 5GHz 使用信道 149（5745MHz），与 AWDL 同信道。
 
 为 Oplus Android 设备连接 AirDrop、Quick Share 与 OShare 分享入口。
 
 从系统分享面板选择文件后，OPAirDrop 在互传界面显示 Apple 设备，并通过 AWDL 传输文件。项目使用 Mosey 分享服务，配合 Wonder、Qualcomm WLAN 驱动适配和 OShare 桥接。Root 模块负责服务生命周期，WebUI 提供状态、共存设置、速度历史和日志入口。
+
+## 上下游关系
+
+| | 仓库 | 说明 |
+| --- | --- | --- |
+| 上游 | [Weverses/OPAirDrop](https://github.com/Weverses/OPAirDrop) | 作者 TimelessU。面向 Oplus `sun` 平台的 AirDrop / Quick Share / OShare 方案，实机验证机型 PJZ110（ColorOS）。本项目基于其 **v1.0.31** |
+| 本仓库 | `onlymykazari/OPAirDrop-13T`（`oneplus13t-port` 分支） | 上游 v1.0.31 的一加 13T 移植版：目标机型为国行 PKX110 刷国际版 OxygenOS 16（CPH2723），已真机验证双向收发。模块在线更新（update.json）指向本仓库 Releases，不会拉取上游版本 |
+
+**关于 fork 网络**：本仓库以独立仓库发布（提交历史中保留了上游 v1.0.31 的完整记录），未加入 GitHub fork 网络。上游出处与 GPLv3 许可在此声明；分发本仓库代码时按协议保留版权与许可声明，并遵守 GPL 提供对应源码。
+
+### 本仓库相对上游的修改
+
+移植集中在系统互传（OShare）桥接、Mosey 的系统应用登记与开机生命周期；内核载荷与 Mosey APK 补丁保持上游不变：
+
+- **OShare 桥接按国际版包名工作**：`com.coloros.oshare` → `com.oneplus.oshare`（内部锚点 `com.oplus.oshare.*` 与 activity-alias 保留）；UPK 实况模板改为 `(id, url)` 配对校验，同时兼容国行与国际版模板 id。
+- **Mosey 以系统应用身份登记**：模块 payload 按 OEM 期望的 `MoseyApp.apk` 命名，PackageManager 的系统扫描缓存才能命中；并以 `/my_manifest` 的 enable 机制覆盖区域镜像 `app_v2.xml` 中的 `<disable pkg="com.google.android.mosey">`。系统应用身份自动带来 `mosey_app` SELinux 域与 privapp 权限，无需额外放行。
+- **移除 requestNetwork 伪造**：真实调用 `ConnectivityManager.requestNetwork`，native daemon 拿到链路信息后 AirDrop 广播才会发出（此前伪造 active 状态导致发现列表为空）。
+- **LSPosed 作用域兼容 Vector 命名**：`scope.list` 同时保留 `system`（Vector 分支命名）与 `android`（上游命名）。
+- **开机生命周期**：`service.sh` 有界重试（等待首次解锁）；失败标记带 boot id，只抑制产生它的那次开机；认证失败不再留下持久的 callback-off 标记；`provider release` 在接收/传输中保活 Mosey 进程；OxygenOS 未向 GMS 注册 Mosey 时显式挂载 callback 补丁。
+- **工具与文档**：`tools/package-oneplus13t.py` 装配脚本、`tools/verify/` macOS 端 AWDL 验收工具；移植根因、验证证据与已知限制见 [docs/ONEPLUS13T-PORT.md](docs/ONEPLUS13T-PORT.md)。
 
 ## 功能
 
@@ -25,7 +46,7 @@
 
 | 项目 | 当前配置 |
 | --- | --- |
-| 设备范围 | Oplus（OPPO / OnePlus / realme）`sun` 平台；已验证机型 PJZ110 |
+| 设备范围 | Oplus（OPPO / OnePlus / realme）`sun` 平台；上游已验证机型 PJZ110，本移植分支已验证 CPH2723（一加 13T，国际版 OxygenOS 16） |
 | Android SDK | 已验证 37，不作为安装限制 |
 | 内核 | 已验证 `6.6.118`；安装不限制版本，驱动 ABI 仍须兼容 |
 | WLAN 平台 | Qualcomm `sun` / `peach-v2` |
@@ -144,7 +165,7 @@ WebUI → 设置 → AirDrop 名称可保存自定义名称或恢复默认。默
 
 从 v1.0.2 起，在 KernelSU 管理器中支持模块更新检查、更新日志查看、下载及覆盖安装。首次从旧版升级需要手动安装 v1.0.2 并重启，之后可在管理器中更新。
 
-更新源为 [GitHub 正式 Releases](https://github.com/Weverses/OPAirDrop/releases)，入口固定为 `https://github.com/Weverses/OPAirDrop/releases/latest/download/update.json`。每个正式版本需附带模块 ZIP、`update.json` 和 `changelog.md`；在线检查按 `versionCode` 比较版本，安装后重启生效。首次正式 Release 上传前，此地址尚不可用。
+上游更新源为 [Weverses/OPAirDrop Releases](https://github.com/Weverses/OPAirDrop/releases)。本移植分支的更新源已指向本仓库：`https://github.com/onlymykazari/OPAirDrop-13T/releases/latest/download/update.json`，在线更新不会拉到上游版本。每个正式版本需附带模块 ZIP、`update.json` 和 `changelog.md`；在线检查按 `versionCode` 比较版本，安装后重启生效。
 
 ## 文档
 
